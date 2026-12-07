@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>札幌市 町名パズル｜全10区・100町名</title>
+  <meta name="description" content="札幌市全10区・100町名をドラッグ＆ドロップで埋める無料Webパズルゲーム。JR・地下鉄・市電を頼りにタイムアタックに挑戦しよう！" />
+  <meta name="theme-color" content="#0284c7" />
+
+  <!-- Favicon (1ファイル完結のSVGアイコン) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230284c7'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' dominant-baseline='central' fill='%23ffffff' font-family='sans-serif' font-weight='700' font-size='36'%3E%E6%9C%AD%3C/text%3E%3C/svg%3E" />
+
+  <!-- OGP / SNS Share Meta Tags -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="札幌市 町名パズル" />
+  <meta property="og:title" content="札幌市 町名パズル｜全10区・100町名" />
+  <meta property="og:description" content="札幌市全10区・100町名をドラッグ＆ドロップで埋める無料Webパズルゲーム。JR・地下鉄・市電を頼りにクリアタイムに挑戦！" />
+  <meta property="og:locale" content="ja_JP" />
+  <!-- 公開後にサムネイル画像(1200x630px推奨)を同じフォルダに ogp.png として置く場合は下のコメントを外してURLを設定してください -->
+  <!-- <meta property="og:url" content="https://YOUR_ID.github.io/sapporo-town-puzzle/" /> -->
+  <!-- <meta property="og:image" content="https://YOUR_ID.github.io/sapporo-town-puzzle/ogp.png" /> -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="札幌市 町名パズル｜全10区・100町名" />
+  <meta name="twitter:description" content="札幌市全10区・100町名をドラッグ＆ドロップで埋める無料Webパズルゲーム。JR・地下鉄・市電を頼りにクリアタイムに挑戦！" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      overflow: hidden;
+      height: 100dvh;
+      margin: 0;
+      user-select: none;
+    }
+    .map-grid-bg {
+      background-color: #eef6fb;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .slot-path {
+      fill: #ffffff;
+      stroke: none;
+      transition: fill 0.18s ease;
+    }
+    .slot-path.placed {
+      stroke: #ffffff;
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+    }
+    .slot-path.hint-pulse {
+      animation: hintPulse 0.75s ease-in-out 4;
+    }
+    @keyframes hintPulse {
+      0%, 100% { filter: brightness(1); stroke: none; }
+      50% { fill: #fef08a; stroke: #eab308; stroke-width: 3.5; }
+    }
+    @keyframes snapPop {
+      0% { transform: scale(1.08); }
+      60% { transform: scale(0.97); }
+      100% { transform: scale(1); }
+    }
+    .placed-pop {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: snapPop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .piece-card {
+      touch-action: none;
+      cursor: grab;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .piece-card:active {
+      cursor: grabbing;
+    }
+    .piece-card.selected {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.24);
+      background-color: #f0f9ff;
+    }
+    .piece-card.dragging-source {
+      opacity: 0.32;
+      transform: scale(0.96);
+    }
+    .ghost-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+    .tray-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .tray-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .tray-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh]">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-30 shadow-sm">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
+        札
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-bold text-slate-800 truncate leading-tight">
+          札幌市 町名パズル
+        </h1>
+        <p id="headerSubtitle" class="text-[11px] text-slate-500 truncate leading-tight">
+          全市モード（全10区・100町名）
+        </p>
+      </div>
+    </div>
+
+    <!-- Stage Switcher & Stats -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div class="flex items-center gap-1 bg-slate-900 text-white px-2.5 py-1 rounded-lg font-mono text-xs sm:text-sm font-semibold tabular-nums">
+        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/>
+        </svg>
+        <span id="timerDisplay">00:00.0</span>
+      </div>
+
+      <div class="hidden sm:flex items-center gap-1 bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1 rounded-lg text-xs font-bold tabular-nums">
+        <span id="progressCount">0</span>/<span id="totalCount">100</span>
+      </div>
+
+      <button id="muteBtn" type="button" title="効果音 ON/OFF"
+        class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+        <svg id="soundOnIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg id="soundOffIcon" class="w-4 h-4 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+      </button>
+
+      <button id="dataModalBtn" type="button" title="全市JSONデータ確認・インポート"
+        class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition text-xs font-semibold flex items-center gap-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+        </svg>
+        <span class="hidden md:inline">JSON</span>
+      </button>
+
+      <button id="resetBtn" type="button" title="リスタート"
+        class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-slate-700 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
+
+    <!-- Left/Top: Interactive Map Area -->
+    <section class="relative flex-1 min-h-[54%] lg:min-h-0 map-grid-bg overflow-hidden flex flex-col">
+
+      <!-- Hint Banner -->
+      <div id="hintBanner" class="hidden absolute top-3 left-3 right-14 z-20 bg-amber-50/95 backdrop-blur border border-amber-300 text-amber-950 rounded-xl px-3 py-2 shadow-md text-xs sm:text-sm transition-all">
+        <div class="flex items-start justify-between gap-2">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-1.5 font-bold text-amber-800">
+              <span>💡 ヒント</span>
+              <span id="hintTargetBadge" class="bg-amber-200/80 text-amber-900 px-1.5 py-0.5 rounded text-[11px]"></span>
+            </div>
+            <p id="hintText" class="text-xs sm:text-sm leading-snug"></p>
+          </div>
+          <button id="closeHintBtn" type="button" class="text-amber-600 hover:text-amber-900 p-0.5 font-bold">✕</button>
+        </div>
+      </div>
+
+      <!-- Toast Message -->
+      <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/90 text-white text-xs sm:text-sm font-medium px-3.5 py-1.5 rounded-full shadow-lg whitespace-nowrap">
+      </div>
+
+      <!-- Map Toolbar (Top-Right) -->
+      <div class="absolute top-3 right-3 z-20 flex flex-col gap-1.5">
+        <button id="zoomInBtn" type="button" title="拡大"
+          class="w-9 h-9 bg-white/95 hover:bg-white border border-slate-200 rounded-lg shadow-sm flex items-center justify-center text-slate-700 font-bold text-lg">+</button>
+        <button id="zoomOutBtn" type="button" title="縮小"
+          class="w-9 h-9 bg-white/95 hover:bg-white border border-slate-200 rounded-lg shadow-sm flex items-center justify-center text-slate-700 font-bold text-lg">−</button>
+        <button id="zoomResetBtn" type="button" title="全体表示"
+          class="w-9 h-9 bg-white/95 hover:bg-white border border-slate-200 rounded-lg shadow-sm flex items-center justify-center text-slate-700 text-xs font-bold">fit</button>
+        <button id="guideToggleBtn" type="button" title="JR・地下鉄・河川の表示切替"
+          class="w-9 h-9 bg-sky-600 text-white border border-sky-700 rounded-lg shadow-sm flex items-center justify-center text-[10px] font-bold leading-tight">
+          路線<br>表示
+        </button>
+      </div>
+
+      <!-- Bottom-Left Transit Legend & Best Time -->
+      <div class="absolute bottom-3 left-3 z-20 flex flex-col items-start gap-1.5 pointer-events-none">
+        <div id="transitLegend" class="bg-white/95 backdrop-blur border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-700 shadow-sm flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span class="flex items-center gap-1 font-semibold">
+            <span class="inline-block w-5 h-1.5 rounded-sm bg-slate-700 relative overflow-hidden"><span class="absolute inset-0 border-t-2 border-dashed border-white top-[2px]"></span></span>
+            JR線
+          </span>
+          <span class="flex items-center gap-1 font-semibold">
+            <span class="inline-block w-4 h-1 rounded-full bg-green-600"></span>南北線
+          </span>
+          <span class="flex items-center gap-1 font-semibold">
+            <span class="inline-block w-4 h-1 rounded-full bg-orange-500"></span>東西線
+          </span>
+          <span class="flex items-center gap-1 font-semibold">
+            <span class="inline-block w-4 h-1 rounded-full bg-sky-600"></span>東豊線
+          </span>
+          <span class="flex items-center gap-1 font-semibold">
+            <span class="inline-block w-4 h-1 rounded-full bg-purple-600"></span>市電
+          </span>
+          <span class="flex items-center gap-1 font-semibold text-slate-500">
+            <span class="inline-block w-4 h-1.5 rounded-full bg-sky-200"></span>河川
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="bg-white/90 backdrop-blur border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] text-slate-600 shadow-sm">
+            ドラッグ＆ドロップ / 選択してタップ配置
+          </div>
+          <div id="bestTimeBadge" class="hidden bg-emerald-50/95 border border-emerald-200 text-emerald-800 rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-sm">
+            ベスト: <span id="bestTimeText">--:--.-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- SVG Canvas Container -->
+      <div id="mapContainer" class="w-full h-full relative touch-none cursor-grab active:cursor-grabbing">
+        <svg id="mapSvg" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+          <g id="viewportGroup">
+            <g id="slotsLayer"></g>
+            <g id="riverLayer" pointer-events="none"></g>
+            <g id="wardOutlineLayer" pointer-events="none"></g>
+            <g id="placedLabelsLayer" pointer-events="none"></g>
+            <g id="railLayer" pointer-events="none"></g>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Right/Bottom: Piece Tray & Hint Controls -->
+    <aside class="bg-white border-t lg:border-t-0 lg:border-l border-slate-200 w-full lg:w-[350px] xl:w-[385px] h-[44%] lg:h-full flex flex-col shrink-0 z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.04)] lg:shadow-none">
+
+      <!-- Tray Header Controls -->
+      <div class="px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-1.5 bg-slate-50/80 shrink-0">
+        <div class="flex items-center gap-1.5 whitespace-nowrap">
+          <span class="text-xs font-bold text-slate-700">ピース</span>
+          <span class="text-[11px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full tabular-nums">
+            残り <span id="remainingCount">100</span>
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1 whitespace-nowrap">
+          <button id="hintBtn" type="button"
+            class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-amber-400 hover:bg-amber-500 text-amber-950 shadow-sm transition flex items-center gap-1 whitespace-nowrap">
+            <span>💡</span><span>ヒント</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Ward Filter Chips with Left/Right Scroll Buttons (Visible in All-City Mode) -->
+      <div id="wardFilterWrapper" class="border-b border-slate-200 bg-white flex items-center shrink-0">
+        <button id="wardScrollLeftBtn" type="button" aria-label="左へスクロール" title="左へスクロール"
+          class="px-1.5 py-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 border-r border-slate-200 shrink-0 transition flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <div id="wardFilterBar" class="flex-1 px-2 py-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth">
+        </div>
+        <button id="wardScrollRightBtn" type="button" aria-label="右へスクロール" title="右へスクロール"
+          class="px-1.5 py-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 border-l border-slate-200 shrink-0 transition flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Selected Piece Info Strip -->
+      <div id="selectedStrip" class="hidden px-3 py-1.5 bg-sky-50 border-b border-sky-200 text-xs text-sky-900 flex items-center justify-between gap-2 shrink-0">
+        <span class="truncate">
+          選択中: <strong id="selectedPieceName"></strong>（地図上の正解位置をタップでも配置可）
+        </span>
+        <button id="clearSelectionBtn" type="button" class="text-sky-700 hover:text-sky-950 font-bold shrink-0">解除</button>
+      </div>
+
+      <!-- Pieces Grid -->
+      <div id="pieceTray" class="flex-1 overflow-y-auto tray-scroll p-2.5 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-2 gap-2 content-start">
+      </div>
+    </aside>
+  </main>
+
+  <!-- Floating Drag Ghost Layer -->
+  <div id="ghostLayer" class="ghost-layer hidden">
+    <svg id="ghostSvg" class="w-full h-full overflow-visible">
+      <g id="ghostGroup"></g>
+    </svg>
+  </div>
+
+  <!-- Clear Modal -->
+  <div id="clearModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl">
+        🎉
+      </div>
+      <div>
+        <h2 id="clearTitle" class="text-xl font-bold text-slate-900">札幌市 全市クリア！</h2>
+        <p class="text-xs text-slate-500 mt-1">すべての町名を正しい位置に配置しました</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 bg-slate-50 rounded-xl p-3 border border-slate-100">
+        <div>
+          <div class="text-[11px] text-slate-500">タイム</div>
+          <div id="clearTime" class="text-sm font-bold font-mono text-slate-900">00:00.0</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-500">ヒント</div>
+          <div id="clearHint" class="text-sm font-bold text-slate-900">0回</div>
+        </div>
+      </div>
+      <div id="newRecordBadge" class="hidden inline-block bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">
+        ★ ベストタイム更新！
+      </div>
+      <div class="flex gap-2">
+        <button id="shareXBtn" type="button"
+          class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-3 rounded-xl text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-1.5">
+          <span>𝕏</span><span>結果をシェア</span>
+        </button>
+        <button id="copyResultBtn" type="button"
+          class="px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-xs sm:text-sm transition">
+          結果をコピー
+        </button>
+      </div>
+      <div class="flex gap-2">
+        <button id="playAgainBtn" type="button"
+          class="flex-1 bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl text-sm transition shadow-sm">
+          もう一度遊ぶ
+        </button>
+        <button id="closeClearBtn" type="button"
+          class="px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-xl text-sm transition">
+          地図を見る
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data / JSON Modal -->
+  <div id="dataModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85dvh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">札幌市 全10区・100町名 統合JSONデータ</h2>
+          <p class="text-xs text-slate-500">単一座標系で全10区が隙間なく結合されたマスターデータです</p>
+        </div>
+        <button id="closeDataModalBtn" type="button" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-semibold text-slate-600">sapporo-all-city.json（10区 / 100町名 / 隣接関係・区境パス自動生成済み）</span>
+          <div class="flex items-center gap-2">
+            <button id="copyJsonBtn" type="button" class="text-xs font-semibold text-sky-700 hover:text-sky-900 bg-sky-50 px-2.5 py-1.5 rounded-lg border border-sky-200">JSONをコピー</button>
+            <button id="downloadJsonBtn" type="button" class="text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 px-3 py-1.5 rounded-lg shadow-sm">JSONをダウンロード</button>
+          </div>
+        </div>
+        <pre id="jsonPreview" class="bg-slate-900 text-slate-100 p-3 rounded-xl text-[11px] font-mono overflow-x-auto max-h-96 leading-relaxed"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. UNIFIED SAPPORO ALL-CITY DATA (10 Wards, 100 Towns, Shared-Vertex Mesh)
+    // =========================================================================
+    const SAPPORO_DATA = {"cityName": "札幌市", "cityViewBox": {"x": 50.4, "y": -1.9, "w": 1125.8, "h": 1039.7}, "cityOutlinePath": "M 402.1 38.8 L 452.1 34.8 L 501.0 30.4 L 547.0 28.1 L 593.1 29.3 L 641.6 33.0 L 689.8 37.0 L 733.8 38.7 L 774.3 37.6 L 772.8 83.5 L 774.0 126.8 L 818.9 123.7 L 865.7 123.3 L 869.7 168.7 L 871.9 217.0 L 871.0 267.6 L 911.4 270.7 L 954.6 270.6 L 953.1 315.1 L 956.1 356.7 L 961.6 398.3 L 1007.3 396.1 L 1055.2 397.2 L 1103.4 401.1 L 1147.9 405.3 L 1144.2 454.9 L 1141.0 501.8 L 1140.5 545.0 L 1142.6 586.5 L 1145.2 629.8 L 1146.2 675.8 L 1103.1 678.4 L 1103.9 724.8 L 1100.8 770.1 L 1096.3 813.5 L 1049.6 816.6 L 1045.5 858.4 L 1045.7 902.0 L 1001.9 904.2 L 959.2 908.4 L 914.0 912.4 L 867.7 913.7 L 863.2 957.4 L 861.7 1002.3 L 819.8 1002.9 L 777.5 1001.0 L 731.9 997.8 L 685.4 995.8 L 641.0 996.9 L 597.3 1000.7 L 549.9 1005.2 L 498.6 1007.8 L 448.2 1006.9 L 402.5 1003.4 L 359.9 999.4 L 315.8 997.4 L 269.6 998.3 L 224.4 1001.0 L 181.8 1003.1 L 138.5 1002.8 L 90.4 1000.1 L 87.4 953.4 L 84.0 907.9 L 82.8 861.3 L 84.2 813.1 L 86.7 765.3 L 88.1 720.5 L 135.7 718.1 L 182.2 719.1 L 224.5 722.9 L 265.2 727.2 L 309.3 729.6 L 358.3 728.9 L 408.1 726.1 L 405.6 679.9 L 405.5 633.9 L 363.6 635.0 L 318.5 633.5 L 271.7 630.5 L 226.7 628.5 L 224.2 584.5 L 220.8 539.4 L 219.3 492.7 L 269.8 491.6 L 268.0 443.9 L 221.2 446.6 L 174.1 449.8 L 130.4 451.1 L 89.7 449.8 L 89.5 404.2 L 86.4 357.8 L 82.3 309.2 L 80.4 259.7 L 82.3 212.2 L 130.0 213.0 L 175.7 216.7 L 220.9 221.2 L 269.3 223.8 L 320.3 223.3 L 318.2 175.9 L 315.0 128.9 L 361.1 128.1 L 356.5 83.7 L 355.7 40.1 Z", "wards": [{"id": "kita", "name": "北区", "kana": "きたく", "color": "#0284c7", "lightFill": "#e0f2fe", "labelColor": "#0369a1", "townCount": 15, "outlinePath": "M 638.5 265.1 L 590.8 267.5 L 593.1 312.3 L 594.9 358.7 L 594.2 404.9 L 591.3 448.7 L 549.4 452.7 L 506.8 455.5 L 503.8 408.1 L 456.6 405.3 L 405.8 400.8 L 355.5 397.0 L 356.8 350.3 L 311.5 352.4 L 315.6 310.9 L 319.4 268.6 L 320.3 223.3 L 318.2 175.9 L 315.0 128.9 L 361.1 128.1 L 356.5 83.7 L 355.7 40.1 L 402.1 38.8 L 452.1 34.8 L 501.0 30.4 L 547.0 28.1 L 593.1 29.3 L 641.6 33.0 L 689.8 37.0 L 733.8 38.7 L 774.3 37.6 L 772.8 83.5 L 774.0 126.8 L 727.4 131.1 L 726.9 172.8 L 728.8 214.3 L 679.2 218.7 L 684.1 261.3 Z", "viewBox": {"x": 283.5, "y": 0.1, "w": 518.8, "h": 483.4}, "labelPos": {"x": 516.2, "y": 207.1}}, {"id": "teine", "name": "手稲区", "kana": "ていねく", "color": "#0d9488", "lightFill": "#ccfbf1", "labelColor": "#0f766e", "townCount": 10, "outlinePath": "M 130.0 213.0 L 175.7 216.7 L 220.9 221.2 L 269.3 223.8 L 320.3 223.3 L 319.4 268.6 L 315.6 310.9 L 311.5 352.4 L 310.1 396.3 L 312.7 443.9 L 268.0 443.9 L 221.2 446.6 L 174.1 449.8 L 130.4 451.1 L 89.7 449.8 L 89.5 404.2 L 86.4 357.8 L 82.3 309.2 L 80.4 259.7 L 82.3 212.2 Z", "viewBox": {"x": 52.4, "y": 184.2, "w": 295.9, "h": 294.9}, "labelPos": {"x": 195.4, "y": 278.8}}, {"id": "nishi", "name": "西区", "kana": "にしく", "color": "#16a34a", "lightFill": "#dcfce7", "labelColor": "#15803d", "townCount": 10, "outlinePath": "M 505.3 499.3 L 500.5 540.7 L 454.2 544.8 L 449.4 586.9 L 407.4 589.8 L 405.5 633.9 L 363.6 635.0 L 318.5 633.5 L 271.7 630.5 L 226.7 628.5 L 224.2 584.5 L 220.8 539.4 L 219.3 492.7 L 269.8 491.6 L 268.0 443.9 L 312.7 443.9 L 310.1 396.3 L 311.5 352.4 L 356.8 350.3 L 355.5 397.0 L 405.8 400.8 L 456.6 405.3 L 503.8 408.1 L 506.8 455.5 Z", "viewBox": {"x": 191.3, "y": 322.3, "w": 343.5, "h": 340.7}, "labelPos": {"x": 303.5, "y": 572.9}}, {"id": "chuo", "name": "中央区", "kana": "ちゅうおうく", "color": "#e11d48", "lightFill": "#ffe4e6", "labelColor": "#be123c", "townCount": 10, "outlinePath": "M 496.4 675.9 L 449.8 677.2 L 405.6 679.9 L 405.5 633.9 L 407.4 589.8 L 449.4 586.9 L 454.2 544.8 L 500.5 540.7 L 505.3 499.3 L 506.8 455.5 L 549.4 452.7 L 591.3 448.7 L 636.2 446.0 L 682.8 446.1 L 680.0 491.4 L 680.5 539.3 L 631.5 535.5 L 635.4 584.9 L 640.9 635.7 L 644.2 684.6 L 597.9 681.1 L 547.0 677.4 Z", "viewBox": {"x": 377.5, "y": 418.0, "w": 333.3, "h": 294.6}, "labelPos": {"x": 519.6, "y": 585.8}}, {"id": "higashi", "name": "東区", "kana": "ひがしく", "color": "#d97706", "lightFill": "#fef3c7", "labelColor": "#b45309", "townCount": 10, "outlinePath": "M 594.2 404.9 L 594.9 358.7 L 593.1 312.3 L 590.8 267.5 L 638.5 265.1 L 684.1 261.3 L 679.2 218.7 L 728.8 214.3 L 726.9 172.8 L 727.4 131.1 L 774.0 126.8 L 818.9 123.7 L 865.7 123.3 L 869.7 168.7 L 871.9 217.0 L 871.0 267.6 L 911.4 270.7 L 954.6 270.6 L 953.1 315.1 L 956.1 356.7 L 961.6 398.3 L 915.3 402.6 L 865.9 406.3 L 815.8 407.4 L 817.2 451.4 L 771.0 450.9 L 727.6 448.4 L 682.8 446.1 L 636.2 446.0 L 591.3 448.7 Z", "viewBox": {"x": 562.8, "y": 95.3, "w": 426.8, "h": 384.1}, "labelPos": {"x": 772.0, "y": 309.4}}, {"id": "shiroishi", "name": "白石区", "kana": "しろいしく", "color": "#ea580c", "lightFill": "#ffedd5", "labelColor": "#c2410c", "townCount": 10, "outlinePath": "M 915.3 402.6 L 961.6 398.3 L 965.9 443.0 L 966.2 490.9 L 962.5 539.4 L 916.2 538.6 L 911.0 584.9 L 907.5 629.7 L 865.4 629.8 L 824.7 632.7 L 780.5 636.8 L 732.9 639.6 L 685.9 639.2 L 683.2 589.5 L 635.4 584.9 L 631.5 535.5 L 680.5 539.3 L 680.0 491.4 L 682.8 446.1 L 727.6 448.4 L 771.0 450.9 L 817.2 451.4 L 815.8 407.4 L 865.9 406.3 Z", "viewBox": {"x": 603.5, "y": 370.3, "w": 390.7, "h": 297.3}, "labelPos": {"x": 844.2, "y": 481.8}}, {"id": "atsubetsu", "name": "厚別区", "kana": "あつべつく", "color": "#9333ea", "lightFill": "#f3e8ff", "labelColor": "#7e22ce", "townCount": 9, "outlinePath": "M 1055.2 397.2 L 1103.4 401.1 L 1147.9 405.3 L 1144.2 454.9 L 1141.0 501.8 L 1140.5 545.0 L 1142.6 586.5 L 1145.2 629.8 L 1146.2 675.8 L 1103.1 678.4 L 1103.9 724.8 L 1058.3 727.6 L 1008.6 728.8 L 959.2 727.2 L 955.5 678.4 L 908.2 675.1 L 907.5 629.7 L 911.0 584.9 L 916.2 538.6 L 962.5 539.4 L 966.2 490.9 L 965.9 443.0 L 961.6 398.3 L 1007.3 396.1 Z", "viewBox": {"x": 879.5, "y": 368.1, "w": 296.4, "h": 388.7}, "labelPos": {"x": 1061.1, "y": 626.2}}, {"id": "toyohira", "name": "豊平区", "kana": "とよひらく", "color": "#2563eb", "lightFill": "#dbeafe", "labelColor": "#1d4ed8", "townCount": 8, "outlinePath": "M 732.9 639.6 L 780.5 636.8 L 824.7 632.7 L 865.4 629.8 L 907.5 629.7 L 908.2 675.1 L 864.8 673.3 L 821.2 674.6 L 819.0 718.1 L 867.0 719.4 L 870.6 769.0 L 872.9 819.8 L 821.8 815.3 L 772.8 812.4 L 727.3 812.6 L 682.0 815.2 L 682.6 770.9 L 684.8 728.6 L 643.4 730.0 L 644.2 684.6 L 640.9 635.7 L 635.4 584.9 L 683.2 589.5 L 685.9 639.2 Z", "viewBox": {"x": 607.4, "y": 556.9, "w": 328.8, "h": 290.9}, "labelPos": {"x": 737.3, "y": 752.8}}, {"id": "kiyota", "name": "清田区", "kana": "きよたく", "color": "#059669", "lightFill": "#d1fae5", "labelColor": "#047857", "townCount": 7, "outlinePath": "M 821.8 815.3 L 872.9 819.8 L 870.6 769.0 L 867.0 719.4 L 819.0 718.1 L 821.2 674.6 L 864.8 673.3 L 908.2 675.1 L 955.5 678.4 L 959.2 727.2 L 1008.6 728.8 L 1058.3 727.6 L 1103.9 724.8 L 1100.8 770.1 L 1096.3 813.5 L 1049.6 816.6 L 1045.5 858.4 L 1045.7 902.0 L 1001.9 904.2 L 959.2 908.4 L 914.0 912.4 L 867.7 913.7 L 823.7 912.1 L 823.8 865.0 Z", "viewBox": {"x": 791.0, "y": 645.3, "w": 340.9, "h": 296.4}, "labelPos": {"x": 955.6, "y": 808.8}}, {"id": "minami", "name": "南区", "kana": "みなみく", "color": "#65a30d", "lightFill": "#ecfccb", "labelColor": "#4d7c0f", "townCount": 11, "outlinePath": "M 819.8 1002.9 L 777.5 1001.0 L 731.9 997.8 L 685.4 995.8 L 641.0 996.9 L 597.3 1000.7 L 549.9 1005.2 L 498.6 1007.8 L 448.2 1006.9 L 402.5 1003.4 L 359.9 999.4 L 315.8 997.4 L 269.6 998.3 L 224.4 1001.0 L 181.8 1003.1 L 138.5 1002.8 L 90.4 1000.1 L 87.4 953.4 L 84.0 907.9 L 82.8 861.3 L 84.2 813.1 L 86.7 765.3 L 88.1 720.5 L 135.7 718.1 L 182.2 719.1 L 224.5 722.9 L 265.2 727.2 L 309.3 729.6 L 358.3 728.9 L 408.1 726.1 L 405.6 679.9 L 449.8 677.2 L 496.4 675.9 L 547.0 677.4 L 597.9 681.1 L 644.2 684.6 L 643.4 730.0 L 684.8 728.6 L 682.6 770.9 L 682.0 815.2 L 727.3 812.6 L 772.8 812.4 L 821.8 815.3 L 823.8 865.0 L 823.7 912.1 L 867.7 913.7 L 863.2 957.4 L 861.7 1002.3 Z", "viewBox": {"x": 54.8, "y": 647.9, "w": 840.9, "h": 387.9}, "labelPos": {"x": 450.4, "y": 856.7}}], "guides": [{"type": "river", "name": "豊平川", "path": "M 128.9 910.6 L 363.5 837.5 L 569.8 772.6 L 643.0 660.6 L 679.9 514.9 L 792.2 429.2 L 930.9 316.8", "labelPos": {"x": 706.3, "y": 541.3}}, {"type": "river", "name": "創成川", "path": "M 590.1 581.2 L 590.8 267.5 L 638.8 83.4", "labelPos": {"x": 604.7, "y": 381.4}}, {"type": "river", "name": "新川", "path": "M 246.8 247.5 L 382.6 327.9 L 505.8 432.2", "labelPos": {"x": 351.2, "y": 316.1}}], "railLines": [{"id": "jr-hakodate", "name": "JR函館本線", "kind": "jr", "color": "#334155", "path": "M 107.0 301.1 L 203.4 340.4 L 236.7 376.9 L 332.6 410.6 L 408.5 461.7 L 524.2 472.3 L 569.3 467.6 L 705.9 438.0 L 780.0 534.9 L 988.1 457.3 L 1090.3 440.6", "stations": [{"name": "星置", "x": 122.7, "y": 307.4, "major": true, "dx": 0, "dy": -9}, {"name": "稲穂", "x": 203.4, "y": 340.4, "major": true, "dx": 8, "dy": -9}, {"name": "手稲", "x": 236.7, "y": 376.9, "major": true, "dx": -16, "dy": 10}, {"name": "発寒", "x": 332.6, "y": 410.6, "major": true, "dx": 0, "dy": -9}, {"name": "JR琴似", "x": 408.5, "y": 461.7, "major": true, "dx": -4, "dy": -9}, {"name": "桑園", "x": 524.2, "y": 472.3, "major": true, "dx": -6, "dy": -9}, {"name": "札幌", "x": 569.3, "y": 467.6, "major": true, "dx": 16, "dy": -9}, {"name": "苗穂", "x": 705.9, "y": 438.0, "major": true, "dx": 0, "dy": -9}, {"name": "JR白石", "x": 780.0, "y": 534.9, "major": true, "dx": 14, "dy": -8}, {"name": "厚別", "x": 988.1, "y": 457.3, "major": true, "dx": 0, "dy": -9}, {"name": "森林公園", "x": 1090.3, "y": 440.6, "major": true, "dx": -6, "dy": -9}]}, {"id": "jr-gakuen", "name": "JR学園都市線", "kind": "jr", "color": "#475569", "path": "M 524.2 472.3 L 458.0 425.5 L 429.1 343.7 L 443.0 262.2 L 542.5 240.2 L 635.1 235.2 L 591.4 178.3 L 668.6 156.4 L 720.8 95.9", "stations": [{"name": "八軒", "x": 458.0, "y": 425.5, "major": true, "dx": -14, "dy": 0}, {"name": "新川", "x": 429.1, "y": 343.7, "major": true, "dx": -16, "dy": 0}, {"name": "新琴似", "x": 443.0, "y": 262.2, "major": true, "dx": -20, "dy": -4}, {"name": "太平", "x": 542.5, "y": 240.2, "major": true, "dx": 0, "dy": -9}, {"name": "百合が原", "x": 635.1, "y": 235.2, "major": true, "dx": 20, "dy": 4}, {"name": "篠路", "x": 591.4, "y": 178.3, "major": true, "dx": -16, "dy": -4}, {"name": "拓北", "x": 668.6, "y": 156.4, "major": true, "dx": 16, "dy": 4}, {"name": "あいの里", "x": 720.8, "y": 95.9, "major": true, "dx": 0, "dy": -9}]}, {"id": "jr-chitose", "name": "JR千歳線", "kind": "jr", "color": "#334155", "path": "M 780.0 534.9 L 891.7 553.2 L 996.4 556.1 L 1033.4 700.0", "stations": [{"name": "平和", "x": 891.7, "y": 553.2, "major": true, "dx": 0, "dy": -9}, {"name": "新札幌", "x": 996.4, "y": 556.1, "major": true, "dx": 20, "dy": -7}, {"name": "上野幌", "x": 1033.4, "y": 700.0, "major": true, "dx": 18, "dy": 4}]}, {"id": "sub-namboku", "name": "地下鉄南北線", "kind": "subway", "color": "#16a34a", "path": "M 545.9 285.4 L 548.1 336.4 L 551.5 384.0 L 553.6 430.3 L 569.1 471.8 L 566.9 513.4 L 566.5 557.1 L 573.7 609.7 L 656.9 675.9 L 702.1 706.3 L 662.7 755.4 L 616.2 774.0", "stations": [{"name": "麻生", "x": 545.9, "y": 285.4, "major": true, "dx": -16, "dy": -4}, {"name": "北34条", "x": 548.1, "y": 336.4, "major": true, "dx": -20, "dy": 0}, {"name": "北24条", "x": 551.5, "y": 384.0, "major": true, "dx": -20, "dy": 0}, {"name": "大通", "x": 566.9, "y": 513.4, "major": true, "dx": -16, "dy": -6}, {"name": "すすきの", "x": 566.5, "y": 557.1, "major": true, "dx": 24, "dy": 2}, {"name": "中島公園", "x": 573.7, "y": 609.7, "major": true, "dx": 24, "dy": 2}, {"name": "中の島", "x": 656.9, "y": 675.9, "major": true, "dx": -16, "dy": 8}, {"name": "平岸", "x": 702.1, "y": 706.3, "major": true, "dx": 16, "dy": 4}, {"name": "澄川", "x": 662.7, "y": 755.4, "major": true, "dx": 16, "dy": 6}, {"name": "真駒内", "x": 616.2, "y": 774.0, "major": true, "dx": -14, "dy": 12}]}, {"id": "sub-tozai", "name": "地下鉄東西線", "kind": "subway", "color": "#f97316", "path": "M 306.1 468.2 L 364.8 511.8 L 414.3 481.8 L 476.8 509.8 L 517.4 551.3 L 566.9 513.4 L 626.4 512.0 L 699.9 502.1 L 691.7 560.1 L 758.6 611.4 L 931.4 612.6 L 984.9 606.3 L 996.4 556.1", "stations": [{"name": "宮の沢", "x": 306.1, "y": 468.2, "major": true, "dx": -10, "dy": -9}, {"name": "発寒南", "x": 364.8, "y": 511.8, "major": true, "dx": 0, "dy": 11}, {"name": "琴似", "x": 414.3, "y": 481.8, "major": true, "dx": 6, "dy": 11}, {"name": "二十四軒", "x": 476.8, "y": 509.8, "major": true, "dx": 0, "dy": -9}, {"name": "円山公園", "x": 517.4, "y": 551.3, "major": true, "dx": -14, "dy": 11}, {"name": "菊水", "x": 699.9, "y": 502.1, "major": true, "dx": 14, "dy": -5}, {"name": "東札幌", "x": 691.7, "y": 560.1, "major": true, "dx": -18, "dy": 9}, {"name": "南郷", "x": 758.6, "y": 611.4, "major": true, "dx": 0, "dy": 11}, {"name": "大谷地", "x": 931.4, "y": 612.6, "major": true, "dx": 0, "dy": 11}]}, {"id": "sub-toho", "name": "地下鉄東豊線", "kind": "subway", "color": "#0284c7", "path": "M 641.0 287.1 L 644.4 332.7 L 642.6 392.9 L 581.3 470.6 L 579.2 512.6 L 597.1 557.5 L 656.0 607.2 L 722.4 657.9 L 793.2 681.0 L 808.9 755.2", "stations": [{"name": "栄町", "x": 641.0, "y": 287.1, "major": true, "dx": 16, "dy": -4}, {"name": "新道東", "x": 644.4, "y": 332.7, "major": true, "dx": 20, "dy": 0}, {"name": "元町", "x": 642.6, "y": 392.9, "major": true, "dx": 16, "dy": 0}, {"name": "学園前", "x": 656.0, "y": 607.2, "major": true, "dx": 18, "dy": -4}, {"name": "美園", "x": 722.4, "y": 657.9, "major": true, "dx": 16, "dy": -4}, {"name": "月寒中央", "x": 793.2, "y": 681.0, "major": true, "dx": 22, "dy": -4}, {"name": "福住", "x": 808.9, "y": 755.2, "major": true, "dx": 16, "dy": 8}]}, {"id": "sapporo-tram", "name": "札幌市電", "kind": "tram", "color": "#9333ea", "path": "M 554.3 522.9 L 553.2 561.9 L 555.0 628.5 L 499.4 642.3 L 470.7 602.3 L 490.1 549.9 L 528.5 529.6 L 554.3 522.9", "stations": [{"name": "山鼻", "x": 529.7, "y": 637.6, "major": true, "dx": 0, "dy": 11}, {"name": "西線・ロープウェイ", "x": 470.7, "y": 602.3, "major": true, "dx": -32, "dy": 4}]}], "towns": [{"id": "kita-nishibarato", "name": "西茨戸", "kana": "にしばらと", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 452.1 34.8 L 501.0 30.4 L 505.0 74.6 L 505.9 122.3 L 456.0 122.6 L 407.1 125.3 L 361.1 128.1 L 356.5 83.7 L 355.7 40.1 L 402.1 38.8 Z", "center": {"x": 428.2, "y": 79.1}, "neighbors": ["kita-higashibarato", "kita-tonden"], "hint": "北区北西端。茨戸川の西側で石狩市に隣接する。"}, {"id": "kita-higashibarato", "name": "東茨戸", "kana": "ひがしばらと", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 593.7 129.6 L 552.2 125.1 L 505.9 122.3 L 505.0 74.6 L 501.0 30.4 L 547.0 28.1 L 593.1 29.3 L 641.6 33.0 L 638.8 83.4 L 634.8 133.2 Z", "center": {"x": 573.2, "y": 76.7}, "neighbors": ["kita-ainosato", "kita-nishibarato", "kita-shinoro"], "hint": "茨戸川東側。ガトーキングダムサッポロがあるエリア。"}, {"id": "kita-ainosato", "name": "あいの里", "kana": "あいのさと", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 679.7 133.7 L 634.8 133.2 L 638.8 83.4 L 641.6 33.0 L 689.8 37.0 L 733.8 38.7 L 774.3 37.6 L 772.8 83.5 L 774.0 126.8 L 727.4 131.1 Z", "center": {"x": 708.1, "y": 86.8}, "neighbors": ["higashi-nakanuma", "kita-higashibarato", "kita-takuhoku"], "hint": "北区最北東端。北海道教育大学札幌校やロイズ工場がある。"}, {"id": "kita-tonden", "name": "屯田", "kana": "とんでん", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 315.0 128.9 L 361.1 128.1 L 407.1 125.3 L 456.0 122.6 L 505.9 122.3 L 502.7 171.4 L 497.4 219.0 L 453.7 217.1 L 412.5 217.8 L 369.0 220.6 L 320.3 223.3 L 318.2 175.9 Z", "center": {"x": 411.1, "y": 171.6}, "neighbors": ["kita-nishibarato", "kita-shinkotoni", "kita-shinoro"], "hint": "北区北西部の広大な住宅街。屯田西公園や商業施設が並ぶ。"}, {"id": "kita-shinoro", "name": "篠路", "kana": "しのろ", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 590.0 223.8 L 544.1 222.0 L 497.4 219.0 L 502.7 171.4 L 505.9 122.3 L 552.2 125.1 L 593.7 129.6 L 634.8 133.2 L 632.5 179.5 L 634.0 222.5 Z", "center": {"x": 570.6, "y": 176.7}, "neighbors": ["kita-higashibarato", "kita-taihei", "kita-takuhoku", "kita-tonden", "kita-yurigahara"], "hint": "JR篠路駅周辺。北区北部の中心で古い歴史を持つ。"}, {"id": "kita-takuhoku", "name": "拓北", "kana": "たくほく", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 634.8 133.2 L 679.7 133.7 L 727.4 131.1 L 726.9 172.8 L 728.8 214.3 L 679.2 218.7 L 634.0 222.5 L 632.5 179.5 Z", "center": {"x": 677.2, "y": 177.3}, "neighbors": ["higashi-nakanuma", "higashi-okadama", "kita-ainosato", "kita-shinoro", "kita-yurigahara"], "hint": "JR拓北駅周辺。篠路とあいの里をつなぐ住宅エリア。"}, {"id": "kita-shinkotoni", "name": "新琴似", "kana": "しんことに", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 369.0 220.6 L 412.5 217.8 L 453.7 217.1 L 497.4 219.0 L 493.5 264.8 L 493.8 310.9 L 450.5 307.7 L 407.3 305.9 L 361.7 307.1 L 366.9 264.7 L 319.4 268.6 L 320.3 223.3 Z", "center": {"x": 419.6, "y": 258.9}, "neighbors": ["kita-asabu", "kita-shinkawa", "kita-shinkawanishi", "kita-taihei", "kita-tonden", "teine-akebono"], "hint": "JR新琴似駅を中心に広がる屯田兵ゆかりの住宅街。"}, {"id": "kita-taihei", "name": "太平", "kana": "たいへい", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 497.4 219.0 L 544.1 222.0 L 590.0 223.8 L 590.8 267.5 L 541.0 267.3 L 493.5 264.8 Z", "center": {"x": 542.2, "y": 244.7}, "neighbors": ["kita-asabu", "kita-shinkotoni", "kita-shinoro", "kita-yurigahara"], "hint": "JR太平駅周辺。創成川通の東側、麻生町の北に位置する。"}, {"id": "kita-yurigahara", "name": "百合が原", "kana": "ゆりがはら", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 590.0 223.8 L 634.0 222.5 L 679.2 218.7 L 684.1 261.3 L 638.5 265.1 L 590.8 267.5 Z", "center": {"x": 636.0, "y": 243.7}, "neighbors": ["higashi-okadama", "higashi-sakaemachi", "kita-shinoro", "kita-taihei", "kita-takuhoku"], "hint": "花と緑の「百合が原公園」がある東区境のエリア。"}, {"id": "kita-asabu", "name": "麻生町", "kana": "あさぶちょう", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 493.5 264.8 L 541.0 267.3 L 590.8 267.5 L 593.1 312.3 L 541.6 312.9 L 493.8 310.9 Z", "center": {"x": 540.9, "y": 289.9}, "neighbors": ["higashi-sakaemachi", "kita-30-40", "kita-shinkotoni", "kita-taihei"], "hint": "地下鉄南北線の北の終点「麻生駅」とバスターミナルがある。"}, {"id": "kita-shinkawanishi", "name": "新川西", "kana": "しんかわにし", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 361.7 307.1 L 356.8 350.3 L 311.5 352.4 L 315.6 310.9 L 319.4 268.6 L 366.9 264.7 Z", "center": {"x": 338.4, "y": 308.8}, "neighbors": ["kita-shinkawa", "kita-shinkotoni", "nishi-hassamu", "teine-maeda", "teine-shinhassamu"], "hint": "北区西端。手稲区（前田・新発寒）に隣接する。"}, {"id": "kita-shinkawa", "name": "新川", "kana": "しんかわ", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 405.8 400.8 L 355.5 397.0 L 356.8 350.3 L 361.7 307.1 L 407.3 305.9 L 450.5 307.7 L 493.8 310.9 L 498.2 358.9 L 503.8 408.1 L 456.6 405.3 Z", "center": {"x": 429.3, "y": 353.3}, "neighbors": ["kita-18-29", "kita-30-40", "kita-shinkawanishi", "kita-shinkotoni", "nishi-hachiken", "nishi-hassamu"], "hint": "まっすぐ伸びる新川通沿い。JR新川駅がある。"}, {"id": "kita-30-40", "name": "北30〜40条西", "kana": "きた30〜40じょうにし", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 493.8 310.9 L 541.6 312.9 L 593.1 312.3 L 594.9 358.7 L 545.0 360.2 L 498.2 358.9 Z", "center": {"x": 543.1, "y": 336.4}, "neighbors": ["higashi-kita-26-51", "kita-18-29", "kita-asabu", "kita-shinkawa"], "hint": "地下鉄北34条駅周辺。麻生町と北24条の間。"}, {"id": "kita-18-29", "name": "北18〜29条西", "kana": "きた18〜29じょうにし", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 545.0 360.2 L 594.9 358.7 L 594.2 404.9 L 548.4 407.7 L 503.8 408.1 L 498.2 358.9 Z", "center": {"x": 546.8, "y": 384.1}, "neighbors": ["higashi-kita-6-25", "kita-30-40", "kita-6-17", "kita-shinkawa"], "hint": "地下鉄北24条駅・北区役所がある行政と商業の中心。"}, {"id": "kita-6-17", "name": "北6〜17条西", "kana": "きた6〜17じょうにし", "wardId": "kita", "wardName": "北区", "fill": "#0284c7", "path": "M 548.4 407.7 L 594.2 404.9 L 591.3 448.7 L 549.4 452.7 L 506.8 455.5 L 503.8 408.1 Z", "center": {"x": 549.3, "y": 430.6}, "neighbors": ["chuo-kita-nishi", "chuo-soen", "higashi-kita-6-25", "kita-18-29", "nishi-hachiken"], "hint": "北区最南端。札幌駅北口と北海道大学キャンパスが広がる。"}, {"id": "teine-yamaguchi", "name": "手稲山口", "kana": "ていねやまぐち", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 130.0 213.0 L 175.7 216.7 L 220.9 221.2 L 226.3 271.0 L 180.4 267.5 L 131.1 262.8 L 80.4 259.7 L 82.3 212.2 Z", "center": {"x": 154.5, "y": 239.7}, "neighbors": ["teine-akebono", "teine-hoshioki", "teine-maeda"], "hint": "手稲区北西端。石狩湾に近く、山口緑地や星置川がある。"}, {"id": "teine-akebono", "name": "曙", "kana": "あけぼの", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 220.9 221.2 L 269.3 223.8 L 320.3 223.3 L 319.4 268.6 L 271.7 271.4 L 226.3 271.0 Z", "center": {"x": 270.7, "y": 247.9}, "neighbors": ["kita-shinkotoni", "teine-maeda", "teine-yamaguchi"], "hint": "手稲区北部。前田と星置の間に広がる住宅街。"}, {"id": "teine-hoshioki", "name": "星置", "kana": "ほしおき", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 134.6 361.1 L 86.4 357.8 L 82.3 309.2 L 80.4 259.7 L 131.1 262.8 L 180.4 267.5 L 184.0 316.8 L 183.7 362.6 Z", "center": {"x": 133.3, "y": 313.2}, "neighbors": ["teine-inaho", "teine-kanayama", "teine-maeda", "teine-yamaguchi"], "hint": "JR星置駅周辺。手稲区西部の住宅街で小樽市に近い。"}, {"id": "teine-maeda", "name": "前田", "kana": "まえだ", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 226.3 271.0 L 271.7 271.4 L 319.4 268.6 L 315.6 310.9 L 272.2 315.4 L 229.8 317.8 L 184.0 316.8 L 180.4 267.5 Z", "center": {"x": 250.4, "y": 294.8}, "neighbors": ["kita-shinkawanishi", "teine-akebono", "teine-hoshioki", "teine-inaho", "teine-shinhassamu", "teine-yamaguchi"], "hint": "前田森林公園や北海道科学大学がある手稲区中心部の北側。"}, {"id": "teine-shinhassamu", "name": "新発寒", "kana": "しんはっさむ", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 272.2 315.4 L 315.6 310.9 L 311.5 352.4 L 310.1 396.3 L 268.4 398.8 L 270.5 356.8 Z", "center": {"x": 290.6, "y": 354.4}, "neighbors": ["kita-shinkawanishi", "nishi-hassamu", "teine-honcho", "teine-inaho", "teine-maeda", "teine-nishimiyanosawa"], "hint": "手稲区東部。北区新川西・西区発寒に隣接する。"}, {"id": "teine-inaho", "name": "稲穂", "kana": "いなほ", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 229.8 317.8 L 272.2 315.4 L 270.5 356.8 L 229.4 361.0 L 183.7 362.6 L 184.0 316.8 Z", "center": {"x": 230.1, "y": 339.8}, "neighbors": ["teine-honcho", "teine-hoshioki", "teine-maeda", "teine-shinhassamu"], "hint": "JR稲穂駅周辺。国道5号沿いの住宅・商業エリア。"}, {"id": "teine-honcho", "name": "手稲本町", "kana": "ていねほんちょう", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 183.7 362.6 L 229.4 361.0 L 270.5 356.8 L 268.4 398.8 L 225.5 402.9 L 179.5 406.0 Z", "center": {"x": 227.7, "y": 381.9}, "neighbors": ["teine-inaho", "teine-kanayama", "teine-shinhassamu", "teine-tomioka"], "hint": "JR手稲駅・手稲区役所がある手稲区の中心街。"}, {"id": "teine-kanayama", "name": "金山", "kana": "かなやま", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 86.4 357.8 L 134.6 361.1 L 183.7 362.6 L 179.5 406.0 L 174.1 449.8 L 130.4 451.1 L 89.7 449.8 L 89.5 404.2 Z", "center": {"x": 133.4, "y": 406.3}, "neighbors": ["teine-honcho", "teine-hoshioki", "teine-tomioka"], "hint": "手稲区南西部の山麓。手稲山スキー場への玄関口。"}, {"id": "teine-tomioka", "name": "富丘", "kana": "とみおか", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 179.5 406.0 L 225.5 402.9 L 268.4 398.8 L 268.0 443.9 L 221.2 446.6 L 174.1 449.8 Z", "center": {"x": 223.2, "y": 424.4}, "neighbors": ["teine-honcho", "teine-kanayama", "teine-nishimiyanosawa"], "hint": "手稲本町の南東。国道5号と手稲山麓に広がる住宅地。"}, {"id": "teine-nishimiyanosawa", "name": "西宮の沢", "kana": "にしみやのさわ", "wardId": "teine", "wardName": "手稲区", "fill": "#0d9488", "path": "M 268.4 398.8 L 310.1 396.3 L 312.7 443.9 L 268.0 443.9 Z", "center": {"x": 289.4, "y": 419.9}, "neighbors": ["nishi-hassamu", "nishi-miyanosawa", "teine-shinhassamu", "teine-tomioka"], "hint": "手稲区最南東端。西区宮の沢に隣接する。"}, {"id": "nishi-hassamu", "name": "発寒", "kana": "はっさむ", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 311.5 352.4 L 356.8 350.3 L 355.5 397.0 L 405.8 400.8 L 408.0 451.6 L 358.5 447.0 L 312.7 443.9 L 310.1 396.3 Z", "center": {"x": 347.8, "y": 404.8}, "neighbors": ["kita-shinkawa", "kita-shinkawanishi", "nishi-hachiken", "nishi-kotoni", "nishi-miyanosawa", "teine-nishimiyanosawa", "teine-shinhassamu"], "hint": "JR発寒駅・発寒中央駅周辺。イオンモール札幌発寒がある。"}, {"id": "nishi-hachiken", "name": "八軒", "kana": "はちけん", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 405.8 400.8 L 456.6 405.3 L 503.8 408.1 L 506.8 455.5 L 459.2 455.1 L 408.0 451.6 Z", "center": {"x": 458.2, "y": 430.5}, "neighbors": ["kita-6-17", "kita-shinkawa", "nishi-hassamu", "nishi-kotoni", "nishi-nijuyonken"], "hint": "JR八軒駅周辺。琴似の北側で北区新川に接する。"}, {"id": "nishi-miyanosawa", "name": "宮の沢", "kana": "みやのさわ", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 268.0 443.9 L 312.7 443.9 L 358.5 447.0 L 363.4 497.2 L 317.9 493.3 L 269.8 491.6 Z", "center": {"x": 315.2, "y": 468.6}, "neighbors": ["nishi-hassamu", "nishi-kotoni", "nishi-nishimachi", "nishi-nishino", "teine-nishimiyanosawa"], "hint": "地下鉄東西線の西の終点。白い恋人パークがある。"}, {"id": "nishi-kotoni", "name": "琴似", "kana": "ことに", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 358.5 447.0 L 408.0 451.6 L 459.2 455.1 L 458.3 501.7 L 409.8 500.7 L 363.4 497.2 Z", "center": {"x": 409.1, "y": 476.6}, "neighbors": ["nishi-hachiken", "nishi-hassamu", "nishi-miyanosawa", "nishi-nijuyonken", "nishi-nishimachi", "nishi-yamanote"], "hint": "JR・地下鉄琴似駅と西区役所がある西区の中心街。"}, {"id": "nishi-nijuyonken", "name": "二十四軒", "kana": "にじゅうよんけん", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 505.3 499.3 L 500.5 540.7 L 454.2 544.8 L 458.3 501.7 L 459.2 455.1 L 506.8 455.5 Z", "center": {"x": 482.3, "y": 500.9}, "neighbors": ["chuo-miyanomori", "chuo-odori-nishi", "chuo-soen", "nishi-hachiken", "nishi-kotoni", "nishi-yamanote"], "hint": "地下鉄二十四軒駅・札幌市中央卸売市場があるエリア。"}, {"id": "nishi-nishimachi", "name": "西町", "kana": "にしまち", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 363.4 497.2 L 409.8 500.7 L 409.5 546.3 L 366.9 544.8 L 322.1 541.6 L 317.9 493.3 Z", "center": {"x": 365.5, "y": 521.4}, "neighbors": ["nishi-fukui", "nishi-kotoni", "nishi-miyanosawa", "nishi-nishino", "nishi-yamanote"], "hint": "地下鉄発寒南駅周辺。国道5号と北1条宮の沢通に挟まれる。"}, {"id": "nishi-yamanote", "name": "山の手", "kana": "やまのて", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 409.8 500.7 L 458.3 501.7 L 454.2 544.8 L 449.4 586.9 L 407.4 589.8 L 409.5 546.3 Z", "center": {"x": 431.5, "y": 546.0}, "neighbors": ["chuo-asahigaoka", "chuo-miyanomori", "nishi-fukui", "nishi-kotoni", "nishi-nijuyonken", "nishi-nishimachi"], "hint": "琴似の南側。三角山のふもとに広がる落ち着いた住宅街。"}, {"id": "nishi-nishino", "name": "西野", "kana": "にしの", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 273.4 585.2 L 224.2 584.5 L 220.8 539.4 L 219.3 492.7 L 269.8 491.6 L 317.9 493.3 L 322.1 541.6 L 322.4 587.7 Z", "center": {"x": 272.4, "y": 539.2}, "neighbors": ["nishi-fukui", "nishi-heiwa", "nishi-miyanosawa", "nishi-nishimachi"], "hint": "手稲山麓に広がる西区最大級の住宅エリア。"}, {"id": "nishi-heiwa", "name": "平和", "kana": "へいわ", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 224.2 584.5 L 273.4 585.2 L 322.4 587.7 L 318.5 633.5 L 271.7 630.5 L 226.7 628.5 Z", "center": {"x": 272.9, "y": 607.8}, "neighbors": ["nishi-fukui", "nishi-nishino"], "hint": "平和の滝がある西区西部の自然豊かな住宅地。"}, {"id": "nishi-fukui", "name": "福井", "kana": "ふくい", "wardId": "nishi", "wardName": "西区", "fill": "#16a34a", "path": "M 363.6 635.0 L 318.5 633.5 L 322.4 587.7 L 322.1 541.6 L 366.9 544.8 L 409.5 546.3 L 407.4 589.8 L 405.5 633.9 Z", "center": {"x": 366.8, "y": 590.0}, "neighbors": ["chuo-asahigaoka", "nishi-heiwa", "nishi-nishimachi", "nishi-nishino", "nishi-yamanote"], "hint": "五天山公園がある西区南西端。盤渓に隣接する。"}, {"id": "chuo-soen", "name": "桑園", "kana": "そうえん", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 506.8 455.5 L 549.4 452.7 L 547.8 494.8 L 505.3 499.3 Z", "center": {"x": 528.3, "y": 476.2}, "neighbors": ["chuo-kita-nishi", "chuo-odori-nishi", "kita-6-17", "nishi-nijuyonken"], "hint": "JR桑園駅・市立札幌病院・札幌競馬場がある中央区北西部。"}, {"id": "chuo-kita-nishi", "name": "北1〜5条西", "kana": "きた1〜5じょうにし", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 549.4 452.7 L 591.3 448.7 L 588.2 490.8 L 547.8 494.8 Z", "center": {"x": 569.1, "y": 471.8}, "neighbors": ["chuo-kita-higashi", "chuo-odori-nishi", "chuo-soen", "kita-6-17"], "hint": "JR札幌駅・北海道庁旧本庁舎・植物園がある都心北部。"}, {"id": "chuo-kita-higashi", "name": "北1〜5条東", "kana": "きた1〜5じょうひがし", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 636.2 446.0 L 682.8 446.1 L 680.0 491.4 L 631.8 489.6 L 588.2 490.8 L 591.3 448.7 Z", "center": {"x": 633.6, "y": 467.7}, "neighbors": ["chuo-kita-nishi", "chuo-odori-higashi", "higashi-kita-6-25", "shiroishi-kikusui"], "hint": "創成川東側。サッポロファクトリーやJR苗穂駅周辺。"}, {"id": "chuo-odori-nishi", "name": "大通西", "kana": "おおどおりにし", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 505.3 499.3 L 547.8 494.8 L 588.2 490.8 L 587.5 534.2 L 545.2 536.3 L 500.5 540.7 Z", "center": {"x": 546.5, "y": 515.4}, "neighbors": ["chuo-kita-nishi", "chuo-maruyama", "chuo-minami-1-7", "chuo-odori-higashi", "chuo-soen", "nishi-nijuyonken"], "hint": "大通公園・さっぽろテレビ塔・札幌市役所がある札幌の中心。"}, {"id": "chuo-odori-higashi", "name": "大通東", "kana": "おおどおりひがし", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 588.2 490.8 L 631.8 489.6 L 680.0 491.4 L 680.5 539.3 L 631.5 535.5 L 587.5 534.2 Z", "center": {"x": 631.0, "y": 512.1}, "neighbors": ["chuo-kita-higashi", "chuo-minami-1-7", "chuo-odori-nishi", "shiroishi-higashisapporo", "shiroishi-kikusui"], "hint": "地下鉄バスセンター前駅周辺。創成川イーストの中心。"}, {"id": "chuo-miyanomori", "name": "宮の森", "kana": "みやのもり", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 454.2 544.8 L 500.5 540.7 L 495.7 582.9 L 449.4 586.9 Z", "center": {"x": 474.5, "y": 563.7}, "neighbors": ["chuo-asahigaoka", "chuo-maruyama", "nishi-nijuyonken", "nishi-yamanote"], "hint": "大倉山ジャンプ競技場や北海道神宮の北西に広がる高級住宅地。"}, {"id": "chuo-maruyama", "name": "円山・宮ケ丘", "kana": "まるやま・みやがおか", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 500.5 540.7 L 545.2 536.3 L 543.9 580.4 L 495.7 582.9 Z", "center": {"x": 521.3, "y": 559.4}, "neighbors": ["chuo-minami-1-7", "chuo-minami-8-30", "chuo-miyanomori", "chuo-odori-nishi"], "hint": "円山公園・円山動物園・北海道神宮がある人気エリア。"}, {"id": "chuo-minami-1-7", "name": "南1〜7条西", "kana": "みなみ1〜7じょうにし", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 587.5 534.2 L 631.5 535.5 L 635.4 584.9 L 590.1 581.2 L 543.9 580.4 L 545.2 536.3 Z", "center": {"x": 588.4, "y": 557.2}, "neighbors": ["chuo-maruyama", "chuo-minami-8-30", "chuo-odori-higashi", "chuo-odori-nishi", "shiroishi-higashisapporo"], "hint": "すすきの・狸小路商店街が集まる北海道最大の繁華街。"}, {"id": "chuo-asahigaoka", "name": "旭ケ丘・伏見・盤渓", "kana": "あさひがおか・ふしみ・ばんけい", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 449.8 677.2 L 405.6 679.9 L 405.5 633.9 L 407.4 589.8 L 449.4 586.9 L 495.7 582.9 L 494.1 628.3 L 496.4 675.9 Z", "center": {"x": 447.4, "y": 630.9}, "neighbors": ["chuo-minami-8-30", "chuo-miyanomori", "minami-kitanosawa", "nishi-fukui", "nishi-yamanote"], "hint": "藻岩山麓の住宅街とスキー場のある盤渓エリア。"}, {"id": "chuo-minami-8-30", "name": "南8〜30条西", "kana": "みなみ8〜30じょうにし", "wardId": "chuo", "wardName": "中央区", "fill": "#e11d48", "path": "M 597.9 681.1 L 547.0 677.4 L 496.4 675.9 L 494.1 628.3 L 495.7 582.9 L 543.9 580.4 L 590.1 581.2 L 635.4 584.9 L 640.9 635.7 L 644.2 684.6 Z", "center": {"x": 570.2, "y": 629.3}, "neighbors": ["chuo-asahigaoka", "chuo-maruyama", "chuo-minami-1-7", "minami-moiwa", "toyohira-nakanoshima", "toyohira-toyohira"], "hint": "中島公園や市電が走る山鼻エリア。"}, {"id": "higashi-nakanuma", "name": "中沼", "kana": "なかぬま", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 828.5 213.2 L 780.3 212.1 L 728.8 214.3 L 726.9 172.8 L 727.4 131.1 L 774.0 126.8 L 818.9 123.7 L 865.7 123.3 L 869.7 168.7 L 871.9 217.0 Z", "center": {"x": 801.3, "y": 167.4}, "neighbors": ["higashi-okadama", "kita-ainosato", "kita-takuhoku"], "hint": "東区最北東部。モエレ沼公園の北側に広がるエリア。"}, {"id": "higashi-okadama", "name": "丘珠町", "kana": "おかだまちょう", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 777.4 309.2 L 732.1 306.6 L 688.6 307.0 L 684.1 261.3 L 679.2 218.7 L 728.8 214.3 L 780.3 212.1 L 828.5 213.2 L 871.9 217.0 L 871.0 267.6 L 868.2 317.2 L 823.9 313.6 Z", "center": {"x": 780.5, "y": 259.3}, "neighbors": ["higashi-fushiko", "higashi-higashikariki", "higashi-higashinaeho", "higashi-nakanuma", "higashi-sakaemachi", "kita-takuhoku", "kita-yurigahara"], "hint": "札幌丘珠空港やさとらんど・モエレ沼公園がある広大な地域。"}, {"id": "higashi-sakaemachi", "name": "栄町", "kana": "さかえまち", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 590.8 267.5 L 638.5 265.1 L 684.1 261.3 L 688.6 307.0 L 643.1 309.7 L 593.1 312.3 Z", "center": {"x": 641.0, "y": 287.1}, "neighbors": ["higashi-kita-26-51", "higashi-okadama", "kita-asabu", "kita-yurigahara"], "hint": "地下鉄東豊線の北の終点「栄町駅」・つどーむがある。"}, {"id": "higashi-kita-26-51", "name": "北26〜51条東", "kana": "きた26〜51じょうひがし", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 593.1 312.3 L 643.1 309.7 L 688.6 307.0 L 689.7 354.4 L 644.6 356.0 L 594.9 358.7 Z", "center": {"x": 644.4, "y": 332.7}, "neighbors": ["higashi-fushiko", "higashi-kita-6-25", "higashi-sakaemachi", "kita-30-40"], "hint": "地下鉄新道東駅周辺。創成川通の東側に南北に広がる。"}, {"id": "higashi-kita-6-25", "name": "北6〜25条東", "kana": "きた6〜25じょうひがし", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 687.0 401.0 L 682.8 446.1 L 636.2 446.0 L 591.3 448.7 L 594.2 404.9 L 594.9 358.7 L 644.6 356.0 L 689.7 354.4 Z", "center": {"x": 641.7, "y": 401.9}, "neighbors": ["chuo-kita-higashi", "higashi-honcho", "higashi-kita-26-51", "higashi-naebo", "kita-18-29", "kita-6-17"], "hint": "東区役所・元町駅・環状通東駅がある東区の中心市街地。"}, {"id": "higashi-fushiko", "name": "伏古", "kana": "ふしこ", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 688.6 307.0 L 732.1 306.6 L 777.4 309.2 L 772.7 358.7 L 730.7 355.4 L 689.7 354.4 Z", "center": {"x": 731.6, "y": 331.1}, "neighbors": ["higashi-higashinaeho", "higashi-honcho", "higashi-kita-26-51", "higashi-okadama"], "hint": "札樽自動車道・伏古ICがある東区中央部の住宅・商業地。"}, {"id": "higashi-higashinaeho", "name": "東苗穂", "kana": "ひがしなえぼ", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 815.8 407.4 L 769.8 405.6 L 772.7 358.7 L 777.4 309.2 L 823.9 313.6 L 868.2 317.2 L 865.9 363.3 L 865.9 406.3 Z", "center": {"x": 818.6, "y": 362.1}, "neighbors": ["higashi-fushiko", "higashi-higashikariki", "higashi-honcho", "higashi-naebo", "higashi-okadama", "shiroishi-yonesato"], "hint": "伏古の東側。イオンモール札幌苗穂がある広大なエリア。"}, {"id": "higashi-higashikariki", "name": "東雁来", "kana": "ひがしかりき", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 915.3 402.6 L 865.9 406.3 L 865.9 363.3 L 868.2 317.2 L 871.0 267.6 L 911.4 270.7 L 954.6 270.6 L 953.1 315.1 L 956.1 356.7 L 961.6 398.3 Z", "center": {"x": 910.2, "y": 339.9}, "neighbors": ["higashi-higashinaeho", "higashi-okadama", "shiroishi-yonesato"], "hint": "豊平川沿いの東区東端。サッカー場や新しい住宅街がある。"}, {"id": "higashi-honcho", "name": "本町", "kana": "ほんちょう", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 689.7 354.4 L 730.7 355.4 L 772.7 358.7 L 769.8 405.6 L 728.5 402.7 L 687.0 401.0 Z", "center": {"x": 729.5, "y": 379.3}, "neighbors": ["higashi-fushiko", "higashi-higashinaeho", "higashi-kita-6-25", "higashi-naebo"], "hint": "環状通と苗穂通が交わる住宅・商業エリア。"}, {"id": "higashi-naebo", "name": "苗穂町", "kana": "なえぼちょう", "wardId": "higashi", "wardName": "東区", "fill": "#d97706", "path": "M 769.8 405.6 L 815.8 407.4 L 817.2 451.4 L 771.0 450.9 L 727.6 448.4 L 682.8 446.1 L 687.0 401.0 L 728.5 402.7 Z", "center": {"x": 748.6, "y": 427.0}, "neighbors": ["higashi-higashinaeho", "higashi-honcho", "higashi-kita-6-25", "shiroishi-kikusui", "shiroishi-kikusui-moto", "shiroishi-yonesato"], "hint": "サッポロビール園・アリオ札幌がある東区南部の拠点。"}, {"id": "shiroishi-yonesato", "name": "米里", "kana": "よねさと", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 915.3 402.6 L 961.6 398.3 L 965.9 443.0 L 919.0 445.5 L 867.8 449.2 L 817.2 451.4 L 815.8 407.4 L 865.9 406.3 Z", "center": {"x": 892.4, "y": 425.8}, "neighbors": ["atsubetsu-nishi", "higashi-higashikariki", "higashi-higashinaeho", "higashi-naebo", "shiroishi-kawashimo", "shiroishi-kikusui-moto"], "hint": "白石区北東部。道央自動車道・札幌ICがある物流拠点。"}, {"id": "shiroishi-kikusui-moto", "name": "菊水元町", "kana": "きくすいもとまち", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 771.0 450.9 L 817.2 451.4 L 867.8 449.2 L 869.7 494.0 L 821.5 496.5 L 775.7 496.9 L 729.1 494.6 L 727.6 448.4 Z", "center": {"x": 795.7, "y": 474.1}, "neighbors": ["higashi-naebo", "shiroishi-kawashimo", "shiroishi-kikusui", "shiroishi-kitago", "shiroishi-yonesato"], "hint": "豊平川右岸、環状通沿いの住宅地。東区に隣接する。"}, {"id": "shiroishi-kikusui", "name": "菊水", "kana": "きくすい", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 682.8 446.1 L 727.6 448.4 L 729.1 494.6 L 732.0 543.0 L 680.5 539.3 L 680.0 491.4 Z", "center": {"x": 704.8, "y": 493.0}, "neighbors": ["chuo-kita-higashi", "chuo-odori-higashi", "higashi-naebo", "shiroishi-higashisapporo", "shiroishi-kikusui-moto", "shiroishi-kitago"], "hint": "地下鉄菊水駅周辺。豊平川を挟んで中央区に最も近い。"}, {"id": "shiroishi-higashisapporo", "name": "東札幌", "kana": "ひがしさっぽろ", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 631.5 535.5 L 680.5 539.3 L 732.0 543.0 L 733.9 592.3 L 683.2 589.5 L 635.4 584.9 Z", "center": {"x": 681.7, "y": 564.2}, "neighbors": ["chuo-minami-1-7", "chuo-odori-higashi", "shiroishi-chuo-hondori", "shiroishi-kikusui", "shiroishi-nango", "toyohira-toyohira"], "hint": "地下鉄東札幌駅・札幌コンベンションセンター・ラソラがある。"}, {"id": "shiroishi-kitago", "name": "北郷", "kana": "きたごう", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 729.1 494.6 L 775.7 496.9 L 821.5 496.5 L 869.7 494.0 L 869.8 540.4 L 825.6 543.2 L 780.9 544.5 L 732.0 543.0 Z", "center": {"x": 801.3, "y": 520.5}, "neighbors": ["shiroishi-chuo-hondori", "shiroishi-kawashimo", "shiroishi-kikusui", "shiroishi-kikusui-moto", "shiroishi-ryutsu"], "hint": "JR平和駅周辺。白石区北中部に東西に長く広がる住宅街。"}, {"id": "shiroishi-kawashimo", "name": "川下・川北", "kana": "かわしも・かわきた", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 867.8 449.2 L 919.0 445.5 L 965.9 443.0 L 966.2 490.9 L 962.5 539.4 L 916.2 538.6 L 869.8 540.4 L 869.7 494.0 Z", "center": {"x": 919.5, "y": 491.4}, "neighbors": ["atsubetsu-chuo", "atsubetsu-nishi", "shiroishi-kikusui-moto", "shiroishi-kitago", "shiroishi-ryutsu", "shiroishi-yonesato"], "hint": "ライラックの名所「川下公園」がある白石区北東部。"}, {"id": "shiroishi-chuo-hondori", "name": "中央・本通", "kana": "ちゅうおう・ほんどおり", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 732.0 543.0 L 780.9 544.5 L 825.6 543.2 L 826.8 589.1 L 783.0 592.0 L 733.9 592.3 Z", "center": {"x": 782.5, "y": 568.4}, "neighbors": ["shiroishi-higashisapporo", "shiroishi-kitago", "shiroishi-nango", "shiroishi-ryutsu"], "hint": "国道12号沿い。JR白石駅・白石神社がある歴史的中心。"}, {"id": "shiroishi-ryutsu", "name": "流通センター", "kana": "りゅうつうせんたー", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 825.6 543.2 L 869.8 540.4 L 916.2 538.6 L 911.0 584.9 L 867.8 586.0 L 826.8 589.1 Z", "center": {"x": 869.0, "y": 563.5}, "neighbors": ["atsubetsu-chuo", "shiroishi-chuo-hondori", "shiroishi-kawashimo", "shiroishi-kitago", "shiroishi-sakaedori"], "hint": "白石区東端。道内有数の卸売・物流団地が集積する。"}, {"id": "shiroishi-nango", "name": "本郷通・南郷通", "kana": "ほんごうどおり・なんごうどおり", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 683.2 589.5 L 733.9 592.3 L 783.0 592.0 L 826.8 589.1 L 824.7 632.7 L 780.5 636.8 L 732.9 639.6 L 685.9 639.2 Z", "center": {"x": 758.4, "y": 616.0}, "neighbors": ["shiroishi-chuo-hondori", "shiroishi-higashisapporo", "shiroishi-sakaedori", "toyohira-misono", "toyohira-toyohira", "toyohira-tsukisamu-w"], "hint": "地下鉄東西線（白石〜南郷18丁目）沿線の商店街と住宅地。"}, {"id": "shiroishi-sakaedori", "name": "栄通", "kana": "さかえどおり", "wardId": "shiroishi", "wardName": "白石区", "fill": "#ea580c", "path": "M 826.8 589.1 L 867.8 586.0 L 911.0 584.9 L 907.5 629.7 L 865.4 629.8 L 824.7 632.7 Z", "center": {"x": 866.5, "y": 608.1}, "neighbors": ["atsubetsu-oyachi", "shiroishi-nango", "shiroishi-ryutsu", "toyohira-tsukisamu-e"], "hint": "白石区南部。豊平区月寒東と接する住宅街。"}, {"id": "atsubetsu-nishi", "name": "厚別西", "kana": "あつべつにし", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 1007.3 396.1 L 1055.2 397.2 L 1052.5 447.0 L 1048.8 497.7 L 1008.0 493.4 L 966.2 490.9 L 965.9 443.0 L 961.6 398.3 Z", "center": {"x": 1009.0, "y": 443.5}, "neighbors": ["atsubetsu-chuo", "atsubetsu-kita", "shiroishi-kawashimo", "shiroishi-yonesato"], "hint": "厚別区北西部。JR厚別駅・山本エリアに隣接する。"}, {"id": "atsubetsu-kita", "name": "厚別北", "kana": "あつべつきた", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 1055.2 397.2 L 1103.4 401.1 L 1147.9 405.3 L 1144.2 454.9 L 1141.0 501.8 L 1093.2 501.2 L 1048.8 497.7 L 1052.5 447.0 Z", "center": {"x": 1098.5, "y": 451.7}, "neighbors": ["atsubetsu-higashi", "atsubetsu-nishi"], "hint": "JR森林公園駅の北側。江別市に接する住宅街。"}, {"id": "atsubetsu-chuo", "name": "厚別中央", "kana": "あつべつちゅうおう", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 1004.1 589.2 L 957.5 586.4 L 911.0 584.9 L 916.2 538.6 L 962.5 539.4 L 966.2 490.9 L 1008.0 493.4 L 1048.8 497.7 L 1046.8 545.9 L 1048.5 591.1 Z", "center": {"x": 992.8, "y": 546.3}, "neighbors": ["atsubetsu-aoba", "atsubetsu-higashi", "atsubetsu-minami", "atsubetsu-nishi", "atsubetsu-oyachi", "shiroishi-kawashimo", "shiroishi-ryutsu"], "hint": "JR新札幌駅・地下鉄新さっぽろ駅・厚別区役所がある副都心。"}, {"id": "atsubetsu-higashi", "name": "厚別東", "kana": "あつべつひがし", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 1093.2 501.2 L 1141.0 501.8 L 1140.5 545.0 L 1142.6 586.5 L 1093.5 590.1 L 1048.5 591.1 L 1046.8 545.9 L 1048.8 497.7 Z", "center": {"x": 1091.1, "y": 547.1}, "neighbors": ["atsubetsu-chuo", "atsubetsu-kita", "atsubetsu-momijidai"], "hint": "野幌森林公園・北海道博物館・開拓の村がある最東端。"}, {"id": "atsubetsu-oyachi", "name": "大谷地", "kana": "おおやち", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 954.6 632.0 L 955.5 678.4 L 908.2 675.1 L 907.5 629.7 L 911.0 584.9 L 957.5 586.4 Z", "center": {"x": 930.4, "y": 630.6}, "neighbors": ["atsubetsu-chuo", "atsubetsu-minami", "kiyota-kitano", "shiroishi-sakaedori", "toyohira-tsukisamu-e"], "hint": "地下鉄大谷地駅・バスターミナルがある厚別区西部の玄関口。"}, {"id": "atsubetsu-minami", "name": "厚別南", "kana": "あつべつみなみ", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 957.5 586.4 L 1004.1 589.2 L 1004.7 634.6 L 1006.9 680.9 L 955.5 678.4 L 954.6 632.0 Z", "center": {"x": 979.6, "y": 633.4}, "neighbors": ["atsubetsu-aoba", "atsubetsu-chuo", "atsubetsu-kaminopporo", "atsubetsu-oyachi"], "hint": "地下鉄ひばりが丘駅周辺。厚別中央の南側に広がる。"}, {"id": "atsubetsu-aoba", "name": "青葉町", "kana": "あおばちょう", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 1004.1 589.2 L 1048.5 591.1 L 1053.0 635.3 L 1057.3 680.8 L 1006.9 680.9 L 1004.7 634.6 Z", "center": {"x": 1029.2, "y": 635.2}, "neighbors": ["atsubetsu-chuo", "atsubetsu-kaminopporo", "atsubetsu-minami", "atsubetsu-momijidai"], "hint": "新さっぽろの南に広がる計画的な団地・住宅街。"}, {"id": "atsubetsu-momijidai", "name": "もみじ台", "kana": "もみじだい", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 1103.1 678.4 L 1057.3 680.8 L 1053.0 635.3 L 1048.5 591.1 L 1093.5 590.1 L 1142.6 586.5 L 1145.2 629.8 L 1146.2 675.8 Z", "center": {"x": 1098.7, "y": 633.2}, "neighbors": ["atsubetsu-aoba", "atsubetsu-higashi", "atsubetsu-kaminopporo"], "hint": "厚別区南東部の大規模ニュータウン。緑豊かな公園が多い。"}, {"id": "atsubetsu-kaminopporo", "name": "上野幌", "kana": "かみのっぽろ", "wardId": "atsubetsu", "wardName": "厚別区", "fill": "#9333ea", "path": "M 1006.9 680.9 L 1057.3 680.8 L 1103.1 678.4 L 1103.9 724.8 L 1058.3 727.6 L 1008.6 728.8 L 959.2 727.2 L 955.5 678.4 Z", "center": {"x": 1033.5, "y": 704.8}, "neighbors": ["atsubetsu-aoba", "atsubetsu-minami", "atsubetsu-momijidai", "kiyota-hiraokakoen", "kiyota-kitano"], "hint": "JR上野幌駅周辺。厚別区最南部で清田区・北広島市に接する。"}, {"id": "toyohira-toyohira", "name": "豊平", "kana": "とよひら", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 635.4 584.9 L 683.2 589.5 L 685.9 639.2 L 640.9 635.7 Z", "center": {"x": 661.1, "y": 612.7}, "neighbors": ["chuo-minami-8-30", "shiroishi-higashisapporo", "shiroishi-nango", "toyohira-nakanoshima"], "hint": "豊平橋の東側。北海きたえーるや学園前駅がある。"}, {"id": "toyohira-misono", "name": "美園", "kana": "みその", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 685.9 639.2 L 732.9 639.6 L 780.5 636.8 L 775.1 678.7 L 729.3 683.2 L 686.5 685.6 Z", "center": {"x": 731.3, "y": 661.9}, "neighbors": ["shiroishi-nango", "toyohira-hiragishi", "toyohira-nakanoshima", "toyohira-tsukisamu-w"], "hint": "地下鉄美園駅周辺。豊平と月寒の間に広がる住宅街。"}, {"id": "toyohira-nakanoshima", "name": "中の島", "kana": "なかのしま", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 686.5 685.6 L 684.8 728.6 L 643.4 730.0 L 644.2 684.6 L 640.9 635.7 L 685.9 639.2 Z", "center": {"x": 665.6, "y": 685.5}, "neighbors": ["chuo-minami-8-30", "minami-moiwa", "minami-sumikawa", "toyohira-hiragishi", "toyohira-misono", "toyohira-toyohira"], "hint": "豊平川と精進川に挟まれたエリア。地下鉄中の島駅がある。"}, {"id": "toyohira-hiragishi", "name": "平岸", "kana": "ひらぎし", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 686.5 685.6 L 729.3 683.2 L 775.1 678.7 L 770.4 720.2 L 725.5 724.5 L 684.8 728.6 Z", "center": {"x": 727.2, "y": 703.9}, "neighbors": ["toyohira-misono", "toyohira-nakanoshima", "toyohira-nishioka", "toyohira-tsukisamu-w"], "hint": "地下鉄平岸駅・南平岸駅と豊平区役所がある中心エリア。"}, {"id": "toyohira-tsukisamu-w", "name": "月寒西・中央通", "kana": "つきさむにし・ちゅうおうどおり", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 780.5 636.8 L 824.7 632.7 L 821.2 674.6 L 819.0 718.1 L 770.4 720.2 L 775.1 678.7 Z", "center": {"x": 798.3, "y": 676.4}, "neighbors": ["kiyota-kitano", "shiroishi-nango", "toyohira-fukuzumi", "toyohira-hiragishi", "toyohira-misono", "toyohira-tsukisamu-e"], "hint": "地下鉄月寒中央駅・月寒公園がある。"}, {"id": "toyohira-tsukisamu-e", "name": "月寒東", "kana": "つきさむひがし", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 824.7 632.7 L 865.4 629.8 L 907.5 629.7 L 908.2 675.1 L 864.8 673.3 L 821.2 674.6 Z", "center": {"x": 864.8, "y": 651.4}, "neighbors": ["atsubetsu-oyachi", "kiyota-kitano", "shiroishi-sakaedori", "toyohira-tsukisamu-w"], "hint": "白石区栄通の南側。月寒体育館や商業施設が並ぶ。"}, {"id": "toyohira-nishioka", "name": "西岡", "kana": "にしおか", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 769.5 764.6 L 772.8 812.4 L 727.3 812.6 L 682.0 815.2 L 682.6 770.9 L 684.8 728.6 L 725.5 724.5 L 770.4 720.2 Z", "center": {"x": 724.5, "y": 767.0}, "neighbors": ["minami-sumikawa", "minami-tokiwa", "toyohira-fukuzumi", "toyohira-hiragishi"], "hint": "西岡公園や札幌大学がある豊平区南部の丘陵地帯。"}, {"id": "toyohira-fukuzumi", "name": "福住・羊ケ丘", "kana": "ふくずみ・ひつじがおか", "wardId": "toyohira", "wardName": "豊平区", "fill": "#2563eb", "path": "M 870.6 769.0 L 872.9 819.8 L 821.8 815.3 L 772.8 812.4 L 769.5 764.6 L 770.4 720.2 L 819.0 718.1 L 867.0 719.4 Z", "center": {"x": 819.5, "y": 765.3}, "neighbors": ["kiyota-hiraoka", "kiyota-kitano", "kiyota-kiyota", "kiyota-shinei", "minami-tokiwa", "toyohira-nishioka", "toyohira-tsukisamu-w"], "hint": "地下鉄東豊線終点・札幌ドームと羊ケ丘展望台がある。"}, {"id": "kiyota-kitano", "name": "北野", "kana": "きたの", "wardId": "kiyota", "wardName": "清田区", "fill": "#059669", "path": "M 908.2 675.1 L 955.5 678.4 L 959.2 727.2 L 912.8 723.2 L 867.0 719.4 L 819.0 718.1 L 821.2 674.6 L 864.8 673.3 Z", "center": {"x": 887.8, "y": 697.1}, "neighbors": ["atsubetsu-kaminopporo", "atsubetsu-oyachi", "kiyota-hiraoka", "toyohira-fukuzumi", "toyohira-tsukisamu-e", "toyohira-tsukisamu-w"], "hint": "清田区北西部。厚別川沿いの住宅街で豊平区月寒東に隣接。"}, {"id": "kiyota-hiraoka", "name": "平岡", "kana": "ひらおか", "wardId": "kiyota", "wardName": "清田区", "fill": "#059669", "path": "M 867.0 719.4 L 912.8 723.2 L 959.2 727.2 L 962.8 776.6 L 918.3 773.7 L 870.6 769.0 Z", "center": {"x": 915.7, "y": 748.3}, "neighbors": ["kiyota-hiraokakoen", "kiyota-kitano", "kiyota-kiyota", "toyohira-fukuzumi"], "hint": "イオンモール札幌平岡がある清田区北部の中心エリア。"}, {"id": "kiyota-hiraokakoen", "name": "平岡公園・東", "kana": "ひらおかこうえん・ひがし", "wardId": "kiyota", "wardName": "清田区", "fill": "#059669", "path": "M 1008.6 728.8 L 1058.3 727.6 L 1103.9 724.8 L 1100.8 770.1 L 1055.1 773.4 L 1008.0 776.3 L 962.8 776.6 L 959.2 727.2 Z", "center": {"x": 1033.0, "y": 752.1}, "neighbors": ["atsubetsu-kaminopporo", "kiyota-hiraoka", "kiyota-satozuka"], "hint": "梅林で有名な平岡公園がある厚別区境エリア。"}, {"id": "kiyota-kiyota", "name": "清田", "kana": "きよた", "wardId": "kiyota", "wardName": "清田区", "fill": "#059669", "path": "M 870.6 769.0 L 918.3 773.7 L 962.8 776.6 L 963.8 823.7 L 920.9 823.3 L 872.9 819.8 Z", "center": {"x": 920.1, "y": 798.8}, "neighbors": ["kiyota-hiraoka", "kiyota-satozuka", "kiyota-shinei", "kiyota-utsukushigaoka", "toyohira-fukuzumi"], "hint": "清田区役所がある国道36号沿いの中心エリア。"}, {"id": "kiyota-satozuka", "name": "里塚", "kana": "さとづか", "wardId": "kiyota", "wardName": "清田区", "fill": "#059669", "path": "M 962.8 776.6 L 1008.0 776.3 L 1055.1 773.4 L 1100.8 770.1 L 1096.3 813.5 L 1049.6 816.6 L 1005.3 820.9 L 963.8 823.7 Z", "center": {"x": 1029.3, "y": 797.3}, "neighbors": ["kiyota-hiraokakoen", "kiyota-kiyota", "kiyota-utsukushigaoka"], "hint": "清田区東部。国道36号沿いで北広島市に隣接する。"}, {"id": "kiyota-shinei", "name": "真栄", "kana": "しんえい", "wardId": "kiyota", "wardName": "清田区", "fill": "#059669", "path": "M 821.8 815.3 L 872.9 819.8 L 920.9 823.3 L 919.0 869.4 L 914.0 912.4 L 867.7 913.7 L 823.7 912.1 L 823.8 865.0 Z", "center": {"x": 871.8, "y": 868.4}, "neighbors": ["kiyota-kiyota", "kiyota-utsukushigaoka", "minami-takino", "minami-tokiwa", "toyohira-fukuzumi"], "hint": "清田の南側。緑豊かな住宅地とアンデルセン福祉村がある。"}, {"id": "kiyota-utsukushigaoka", "name": "美しが丘・有明", "kana": "うつくしがおか・ありあけ", "wardId": "kiyota", "wardName": "清田区", "fill": "#059669", "path": "M 920.9 823.3 L 963.8 823.7 L 1005.3 820.9 L 1049.6 816.6 L 1045.5 858.4 L 1045.7 902.0 L 1001.9 904.2 L 959.2 908.4 L 914.0 912.4 L 919.0 869.4 Z", "center": {"x": 982.2, "y": 864.9}, "neighbors": ["kiyota-kiyota", "kiyota-satozuka", "kiyota-shinei"], "hint": "羊ケ丘通沿いの新興住宅地と最南部の有明エリア。"}, {"id": "minami-moiwa", "name": "藻岩下・藻岩山", "kana": "もいわした・もいわやま", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 547.0 677.4 L 597.9 681.1 L 644.2 684.6 L 643.4 730.0 L 597.3 728.4 L 548.3 725.3 L 500.7 723.2 L 496.4 675.9 Z", "center": {"x": 573.2, "y": 703.3}, "neighbors": ["chuo-minami-8-30", "minami-kawazoe", "minami-kitanosawa", "minami-makomanai", "toyohira-nakanoshima"], "hint": "日本新三大夜景の藻岩山とそのふもとのエリア。"}, {"id": "minami-sumikawa", "name": "澄川", "kana": "すみかわ", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 643.4 730.0 L 684.8 728.6 L 682.6 770.9 L 682.0 815.2 L 634.7 818.1 L 639.2 773.6 Z", "center": {"x": 661.3, "y": 772.5}, "neighbors": ["minami-ishiyama", "minami-makomanai", "toyohira-nakanoshima", "toyohira-nishioka"], "hint": "地下鉄澄川駅周辺。豊平区平岸に接する南区北東の玄関口。"}, {"id": "minami-kitanosawa", "name": "北ノ沢・中ノ沢・南沢", "kana": "きたのさわ・なかのさわ・みなみさわ", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 405.6 679.9 L 449.8 677.2 L 496.4 675.9 L 500.7 723.2 L 503.9 768.8 L 459.9 768.3 L 411.3 770.6 L 408.1 726.1 Z", "center": {"x": 455.1, "y": 723.6}, "neighbors": ["chuo-asahigaoka", "minami-fujino", "minami-kawazoe", "minami-misumai", "minami-moiwa"], "hint": "藻岩山の西側、東海大札幌校がある丘陵住宅地。"}, {"id": "minami-kawazoe", "name": "川沿", "kana": "かわぞえ", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 500.7 723.2 L 548.3 725.3 L 597.3 728.4 L 592.9 773.6 L 587.7 819.0 L 544.6 817.2 L 504.0 814.1 L 503.9 768.8 Z", "center": {"x": 547.3, "y": 771.3}, "neighbors": ["minami-fujino", "minami-ishiyama", "minami-kitanosawa", "minami-makomanai", "minami-moiwa"], "hint": "豊平川沿いの国道230号（石山通）に広がる住宅・商業地。"}, {"id": "minami-makomanai", "name": "真駒内", "kana": "まこまない", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 639.2 773.6 L 634.7 818.1 L 587.7 819.0 L 592.9 773.6 L 597.3 728.4 L 643.4 730.0 Z", "center": {"x": 616.2, "y": 774.0}, "neighbors": ["minami-ishiyama", "minami-kawazoe", "minami-moiwa", "minami-sumikawa"], "hint": "地下鉄南北線終点・南区役所・真駒内公園がある南区の中心。"}, {"id": "minami-ishiyama", "name": "石山", "kana": "いしやま", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 587.7 819.0 L 634.7 818.1 L 682.0 815.2 L 683.7 861.6 L 632.9 864.3 L 585.1 866.0 L 542.4 864.9 L 544.6 817.2 Z", "center": {"x": 609.1, "y": 842.0}, "neighbors": ["minami-fujino", "minami-kawazoe", "minami-makomanai", "minami-misumai", "minami-sumikawa", "minami-tokiwa"], "hint": "札幌軟石の採掘場跡「石山緑地」があるエリア。"}, {"id": "minami-tokiwa", "name": "常盤・芸術の森", "kana": "ときわ・げいじゅつのもり", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 682.0 815.2 L 727.3 812.6 L 772.8 812.4 L 821.8 815.3 L 823.8 865.0 L 823.7 912.1 L 781.4 909.1 L 736.2 907.1 L 686.1 907.7 L 683.7 861.6 Z", "center": {"x": 755.4, "y": 860.5}, "neighbors": ["kiyota-shinei", "minami-ishiyama", "minami-misumai", "minami-takino", "toyohira-fukuzumi", "toyohira-nishioka"], "hint": "札幌芸術の森美術館がある国道453号沿いのエリア。"}, {"id": "minami-takino", "name": "滝野", "kana": "たきの", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 819.8 1002.9 L 777.5 1001.0 L 731.9 997.8 L 685.4 995.8 L 641.0 996.9 L 597.3 1000.7 L 592.2 958.5 L 638.4 954.5 L 687.1 952.1 L 686.1 907.7 L 736.2 907.1 L 781.4 909.1 L 823.7 912.1 L 867.7 913.7 L 863.2 957.4 L 861.7 1002.3 Z", "center": {"x": 754.4, "y": 957.8}, "neighbors": ["kiyota-shinei", "minami-jozankei", "minami-misumai", "minami-tokiwa"], "hint": "国営滝野すずらん丘陵公園がある南区南東端。"}, {"id": "minami-fujino", "name": "藤野", "kana": "ふじの", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 459.9 768.3 L 503.9 768.8 L 504.0 814.1 L 544.6 817.2 L 542.4 864.9 L 501.4 861.6 L 457.3 857.9 L 410.3 856.4 L 412.4 813.1 L 411.3 770.6 Z", "center": {"x": 474.1, "y": 817.0}, "neighbors": ["minami-ishiyama", "minami-kawazoe", "minami-kitanosawa", "minami-misumai"], "hint": "石山の西側。フッズスノーエリアがある住宅・自然エリア。"}, {"id": "minami-misumai", "name": "簾舞・豊滝", "kana": "みすまい・とよたき", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 322.1 904.6 L 319.9 862.6 L 314.8 821.2 L 310.2 777.2 L 309.3 729.6 L 358.3 728.9 L 408.1 726.1 L 411.3 770.6 L 412.4 813.1 L 410.3 856.4 L 457.3 857.9 L 501.4 861.6 L 542.4 864.9 L 585.1 866.0 L 632.9 864.3 L 683.7 861.6 L 686.1 907.7 L 687.1 952.1 L 638.4 954.5 L 592.2 958.5 L 546.1 961.3 L 497.3 961.1 L 447.9 957.8 L 402.5 953.1 L 361.5 949.8 L 320.2 949.6 Z", "center": {"x": 463.9, "y": 873.8}, "neighbors": ["minami-fujino", "minami-ishiyama", "minami-jozankei", "minami-kitanosawa", "minami-takino", "minami-tokiwa"], "hint": "国道230号沿い。定山渓へ続く果樹園と自然の里。"}, {"id": "minami-jozankei", "name": "定山渓・小金湯", "kana": "じょうざんけい・こがねゆ", "wardId": "minami", "wardName": "南区", "fill": "#65a30d", "path": "M 361.5 949.8 L 402.5 953.1 L 447.9 957.8 L 497.3 961.1 L 546.1 961.3 L 592.2 958.5 L 597.3 1000.7 L 549.9 1005.2 L 498.6 1007.8 L 448.2 1006.9 L 402.5 1003.4 L 359.9 999.4 L 315.8 997.4 L 269.6 998.3 L 224.4 1001.0 L 181.8 1003.1 L 138.5 1002.8 L 90.4 1000.1 L 87.4 953.4 L 84.0 907.9 L 82.8 861.3 L 84.2 813.1 L 86.7 765.3 L 88.1 720.5 L 135.7 718.1 L 182.2 719.1 L 224.5 722.9 L 265.2 727.2 L 309.3 729.6 L 310.2 777.2 L 314.8 821.2 L 319.9 862.6 L 322.1 904.6 L 320.2 949.6 Z", "center": {"x": 246.4, "y": 886.2}, "neighbors": ["minami-misumai", "minami-takino"], "hint": "「札幌の奥座敷」定山渓温泉と豊平峡ダムが広がる広大な山岳域。"}]};
+
+    const WARD_BY_ID = Object.fromEntries(SAPPORO_DATA.wards.map(w => [w.id, w]));
+    const TOWN_BY_ID = Object.fromEntries(SAPPORO_DATA.towns.map(t => [t.id, t]));
+
+    // =========================================================================
+    // 2. SOUND ENGINE (Web Audio API)
+    // =========================================================================
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      ensureCtx() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+      playTone(freq, duration, type = "sine", gainVal = 0.13, delay = 0) {
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      pickup() { this.playTone(520, 0.06, "triangle", 0.09); },
+      snap() {
+        this.playTone(587.33, 0.12, "sine", 0.15, 0);
+        this.playTone(880, 0.18, "sine", 0.15, 0.06);
+      },
+      miss() {
+        this.playTone(210, 0.14, "sawtooth", 0.06, 0);
+        this.playTone(170, 0.16, "sawtooth", 0.06, 0.07);
+      },
+      clear() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.playTone(n, 0.28, "triangle", 0.15, i * 0.09));
+      }
+    };
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      stageId: "all-city", // "all-city" or any ward id ("kita", "chuo", ...)
+      filterWardId: "all", // ward filter chip in all-city mode
+      activeTowns: [],
+      placedIds: new Set(),
+      selectedPieceId: null,
+      hintLevel: 0,
+      hintTargetId: null,
+      hintCount: 0,
+      showGuide: true,
+      startTime: null,
+      elapsedMs: 0,
+      timerId: null,
+      isCompleted: false,
+      viewBox: { ...SAPPORO_DATA.cityViewBox },
+      baseViewBox: { ...SAPPORO_DATA.cityViewBox },
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      dragging: null,
+      activePointers: new Map(),
+      panStart: null,
+      pinchStart: null
+    };
+
+    const dom = {
+      headerSubtitle: document.getElementById("headerSubtitle"),
+      timerDisplay: document.getElementById("timerDisplay"),
+      progressCount: document.getElementById("progressCount"),
+      totalCount: document.getElementById("totalCount"),
+      remainingCount: document.getElementById("remainingCount"),
+      muteBtn: document.getElementById("muteBtn"),
+      soundOnIcon: document.getElementById("soundOnIcon"),
+      soundOffIcon: document.getElementById("soundOffIcon"),
+      resetBtn: document.getElementById("resetBtn"),
+      dataModalBtn: document.getElementById("dataModalBtn"),
+      mapContainer: document.getElementById("mapContainer"),
+      mapSvg: document.getElementById("mapSvg"),
+      viewportGroup: document.getElementById("viewportGroup"),
+      wardOutlineLayer: document.getElementById("wardOutlineLayer"),
+      riverLayer: document.getElementById("riverLayer"),
+      railLayer: document.getElementById("railLayer"),
+      slotsLayer: document.getElementById("slotsLayer"),
+      placedLabelsLayer: document.getElementById("placedLabelsLayer"),
+      wardFilterWrapper: document.getElementById("wardFilterWrapper"),
+      wardFilterBar: document.getElementById("wardFilterBar"),
+      wardScrollLeftBtn: document.getElementById("wardScrollLeftBtn"),
+      wardScrollRightBtn: document.getElementById("wardScrollRightBtn"),
+      transitLegend: document.getElementById("transitLegend"),
+      pieceTray: document.getElementById("pieceTray"),
+      hintBtn: document.getElementById("hintBtn"),
+      hintBanner: document.getElementById("hintBanner"),
+      hintTargetBadge: document.getElementById("hintTargetBadge"),
+      hintText: document.getElementById("hintText"),
+      closeHintBtn: document.getElementById("closeHintBtn"),
+      selectedStrip: document.getElementById("selectedStrip"),
+      selectedPieceName: document.getElementById("selectedPieceName"),
+      clearSelectionBtn: document.getElementById("clearSelectionBtn"),
+      toast: document.getElementById("toast"),
+      zoomInBtn: document.getElementById("zoomInBtn"),
+      zoomOutBtn: document.getElementById("zoomOutBtn"),
+      zoomResetBtn: document.getElementById("zoomResetBtn"),
+      guideToggleBtn: document.getElementById("guideToggleBtn"),
+      bestTimeBadge: document.getElementById("bestTimeBadge"),
+      bestTimeText: document.getElementById("bestTimeText"),
+      ghostLayer: document.getElementById("ghostLayer"),
+      ghostGroup: document.getElementById("ghostGroup"),
+      clearModal: document.getElementById("clearModal"),
+      clearTitle: document.getElementById("clearTitle"),
+      clearTime: document.getElementById("clearTime"),
+      clearHint: document.getElementById("clearHint"),
+      newRecordBadge: document.getElementById("newRecordBadge"),
+      shareXBtn: document.getElementById("shareXBtn"),
+      copyResultBtn: document.getElementById("copyResultBtn"),
+      playAgainBtn: document.getElementById("playAgainBtn"),
+      closeClearBtn: document.getElementById("closeClearBtn"),
+      dataModal: document.getElementById("dataModal"),
+      closeDataModalBtn: document.getElementById("closeDataModalBtn"),
+      jsonPreview: document.getElementById("jsonPreview"),
+      copyJsonBtn: document.getElementById("copyJsonBtn"),
+      downloadJsonBtn: document.getElementById("downloadJsonBtn")
+    };
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    // =========================================================================
+    // 4. UTILITIES
+    // =========================================================================
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      const tenths = Math.floor((ms % 1000) / 100);
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      dom.toast.textContent = msg;
+      dom.toast.classList.remove("opacity-0");
+      dom.toast.classList.add("opacity-100");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        dom.toast.classList.remove("opacity-100");
+        dom.toast.classList.add("opacity-0");
+      }, 2200);
+    }
+
+    function getBestTime(stageId) {
+      try {
+        const raw = localStorage.getItem(`sapporo_all_puzzle_best_${stageId}`);
+        return raw ? Number(raw) : null;
+      } catch { return null; }
+    }
+
+    function saveBestTime(stageId, ms) {
+      try {
+        const prev = getBestTime(stageId);
+        if (prev === null || ms < prev) {
+          localStorage.setItem(`sapporo_all_puzzle_best_${stageId}`, String(ms));
+          return true;
+        }
+      } catch {}
+      return false;
+    }
+
+    function updateBestTimeDisplay() {
+      const best = getBestTime(state.stageId);
+      if (best !== null) {
+        dom.bestTimeText.textContent = formatTime(best);
+        dom.bestTimeBadge.classList.remove("hidden");
+      } else {
+        dom.bestTimeBadge.classList.add("hidden");
+      }
+    }
+
+    function getPathBBox(pathStr) {
+      const nums = pathStr.match(/-?\d+(\.\d+)?/g);
+      if (!nums || nums.length < 2) return { x: 0, y: 0, w: 100, h: 100 };
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i < nums.length - 1; i += 2) {
+        const x = parseFloat(nums[i]);
+        const y = parseFloat(nums[i + 1]);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      return { x: minX, y: minY, w: Math.max(10, maxX - minX), h: Math.max(10, maxY - minY) };
+    }
+
+    function clientToSvgPoint(clientX, clientY) {
+      const pt = dom.mapSvg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const ctm = dom.viewportGroup.getScreenCTM();
+      if (!ctm) return { x: 0, y: 0 };
+      const res = pt.matrixTransform(ctm.inverse());
+      return { x: res.x, y: res.y };
+    }
+
+    function getScreenScale() {
+      const ctm = dom.viewportGroup.getScreenCTM();
+      return ctm ? ctm.a : 1;
+    }
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    }
+
+    // =========================================================================
+    // 5. TIMER
+    // =========================================================================
+    function startTimerIfNeeded() {
+      if (state.timerId || state.isCompleted) return;
+      state.startTime = performance.now() - state.elapsedMs;
+      state.timerId = setInterval(() => {
+        state.elapsedMs = performance.now() - state.startTime;
+        dom.timerDisplay.textContent = formatTime(state.elapsedMs);
+      }, 100);
+    }
+
+    function stopTimer() {
+      if (state.timerId) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+    }
+
+    function resetTimer() {
+      stopTimer();
+      state.startTime = null;
+      state.elapsedMs = 0;
+      dom.timerDisplay.textContent = "00:00.0";
+    }
+
+    // =========================================================================
+    // 6. STAGE LOADING & MAP RENDERING
+    // =========================================================================
+    function loadStage() {
+      state.stageId = "all-city";
+      state.filterWardId = "all";
+      state.placedIds.clear();
+      state.selectedPieceId = null;
+      state.hintLevel = 0;
+      state.hintTargetId = null;
+      state.hintCount = 0;
+      state.isCompleted = false;
+      resetTimer();
+      hideHintBanner();
+      dom.clearModal.classList.add("hidden");
+
+      state.activeTowns = [...SAPPORO_DATA.towns];
+      state.baseViewBox = { ...SAPPORO_DATA.cityViewBox };
+      dom.headerSubtitle.textContent = `札幌市全体（全10区・${state.activeTowns.length}町名）`;
+
+      shuffleArray(state.activeTowns);
+      resetViewport();
+      renderMap();
+      renderWardFilterBar();
+      renderTray();
+      updateStats();
+      updateBestTimeDisplay();
+    }
+
+    function resetViewport() {
+      state.zoom = 1;
+      state.panX = 0;
+      state.panY = 0;
+      applyViewport();
+    }
+
+    function applyViewport() {
+      const b = state.baseViewBox;
+      const w = b.w / state.zoom;
+      const h = b.h / state.zoom;
+      const x = b.x + (b.w - w) / 2 - state.panX;
+      const y = b.y + (b.h - h) / 2 - state.panY;
+      state.viewBox = { x, y, w, h };
+      dom.mapSvg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+    }
+
+    function renderMap() {
+      dom.slotsLayer.innerHTML = "";
+      dom.riverLayer.innerHTML = "";
+      dom.wardOutlineLayer.innerHTML = "";
+      dom.placedLabelsLayer.innerHTML = "";
+      dom.railLayer.innerHTML = "";
+
+      // 1. Playable town slots (soft ward tint when unplaced, unified ward color when placed)
+      for (const town of state.activeTowns) {
+        const isPlaced = state.placedIds.has(town.id);
+        const wardTint = WARD_BY_ID[town.wardId]?.lightFill || "#ffffff";
+        const slot = createSvgEl("path", {
+          d: town.path,
+          "data-town-id": town.id,
+          class: `slot-path ${isPlaced ? "placed" : ""}`,
+          style: `fill: ${isPlaced ? town.fill : wardTint};`
+        });
+        slot.addEventListener("click", (e) => {
+          if (!state.selectedPieceId || state.placedIds.has(town.id)) return;
+          e.stopPropagation();
+          attemptTapPlace(state.selectedPieceId, town.id);
+        });
+        dom.slotsLayer.appendChild(slot);
+
+        if (isPlaced) {
+          appendPlacedLabel(town);
+        }
+      }
+
+      // 2. Ward borders (gray), Sapporo outer border (black), and ward names (darker tone + white outline)
+      for (const w of SAPPORO_DATA.wards) {
+        dom.wardOutlineLayer.appendChild(createSvgEl("path", {
+          d: w.outlinePath,
+          fill: "none",
+          stroke: "#94a3b8",
+          "stroke-width": "1.9",
+          "stroke-linejoin": "round"
+        }));
+      }
+      dom.wardOutlineLayer.appendChild(createSvgEl("path", {
+        d: SAPPORO_DATA.cityOutlinePath,
+        fill: "none",
+        stroke: "#0f172a",
+        "stroke-width": "3",
+        "stroke-linejoin": "round"
+      }));
+      for (const w of SAPPORO_DATA.wards) {
+        const wLbl = createSvgEl("text", {
+          x: w.labelPos.x,
+          y: w.labelPos.y,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+          fill: w.labelColor || w.color,
+          stroke: "#ffffff",
+          "stroke-width": "5",
+          "stroke-linejoin": "round",
+          "paint-order": "stroke",
+          "font-size": "20",
+          "font-weight": "800",
+          opacity: "0.82"
+        });
+        wLbl.textContent = w.name;
+        dom.wardOutlineLayer.appendChild(wLbl);
+      }
+
+      // 3. Rivers (below labels) & JR / Subway / Tram (ABOVE placedLabelsLayer so station names stay on top of town names)
+      dom.transitLegend.classList.toggle("hidden", !state.showGuide);
+      if (state.showGuide) {
+        for (const g of SAPPORO_DATA.guides) {
+          dom.riverLayer.appendChild(createSvgEl("path", {
+            d: g.path,
+            fill: "none",
+            stroke: "#bae6fd",
+            "stroke-width": "5.5",
+            "stroke-linecap": "round",
+            opacity: "0.68"
+          }));
+        }
+
+        for (const line of SAPPORO_DATA.railLines) {
+          if (line.kind === "jr") {
+            dom.railLayer.appendChild(createSvgEl("path", {
+              d: line.path,
+              fill: "none",
+              stroke: line.color,
+              "stroke-width": "4.4",
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round",
+              opacity: "0.88"
+            }));
+            dom.railLayer.appendChild(createSvgEl("path", {
+              d: line.path,
+              fill: "none",
+              stroke: "#ffffff",
+              "stroke-width": "2.1",
+              "stroke-dasharray": "7 7",
+              "stroke-linecap": "butt",
+              "stroke-linejoin": "round",
+              opacity: "0.95"
+            }));
+          } else if (line.kind === "tram") {
+            dom.railLayer.appendChild(createSvgEl("path", {
+              d: line.path,
+              fill: "none",
+              stroke: "#ffffff",
+              "stroke-width": "4.8",
+              "stroke-linejoin": "round",
+              opacity: "0.9"
+            }));
+            dom.railLayer.appendChild(createSvgEl("path", {
+              d: line.path,
+              fill: "none",
+              stroke: line.color,
+              "stroke-width": "2.6",
+              "stroke-dasharray": "5 3",
+              "stroke-linejoin": "round",
+              opacity: "0.95"
+            }));
+          } else {
+            dom.railLayer.appendChild(createSvgEl("path", {
+              d: line.path,
+              fill: "none",
+              stroke: "#ffffff",
+              "stroke-width": "5.2",
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round",
+              opacity: "0.88"
+            }));
+            dom.railLayer.appendChild(createSvgEl("path", {
+              d: line.path,
+              fill: "none",
+              stroke: line.color,
+              "stroke-width": "3.2",
+              "stroke-linecap": "round",
+              "stroke-linejoin": "round",
+              opacity: "0.94"
+            }));
+          }
+        }
+
+        // Station markers & labels (always rendered on top of town names)
+        for (const line of SAPPORO_DATA.railLines) {
+          for (const st of line.stations) {
+            dom.railLayer.appendChild(createSvgEl("circle", {
+              cx: st.x,
+              cy: st.y,
+              r: "3.8",
+              fill: "#ffffff",
+              stroke: line.color,
+              "stroke-width": "2"
+            }));
+            const txt = createSvgEl("text", {
+              x: st.x + (st.dx || 0),
+              y: st.y + (st.dy || -8),
+              "text-anchor": "middle",
+              "dominant-baseline": "central",
+              fill: "#0f172a",
+              stroke: "rgba(255,255,255,0.95)",
+              "stroke-width": "3.2",
+              "paint-order": "stroke",
+              "font-size": "9.8",
+              "font-weight": "700"
+            });
+            txt.textContent = st.name;
+            dom.railLayer.appendChild(txt);
+          }
+        }
+      }
+    }
+
+    function appendPlacedLabel(town) {
+      const isAllCity = state.stageId === "all-city";
+      const len = town.name.length;
+      const baseSize = isAllCity ? 10 : 12.5;
+      const fontSize = len >= 8 ? baseSize * 0.78 : len >= 6 ? baseSize * 0.88 : baseSize;
+
+      const txt = createSvgEl("text", {
+        x: town.center.x,
+        y: town.center.y,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: "#ffffff",
+        stroke: "rgba(15,23,42,0.55)",
+        "stroke-width": "2.6",
+        "paint-order": "stroke",
+        "font-size": String(fontSize.toFixed(1)),
+        "font-weight": "700"
+      });
+      txt.textContent = town.name;
+      dom.placedLabelsLayer.appendChild(txt);
+    }
+
+    // =========================================================================
+    // 7. WARD FILTER BAR & PIECE TRAY
+    // =========================================================================
+    function renderWardFilterBar() {
+      if (state.stageId !== "all-city") {
+        dom.wardFilterWrapper.classList.add("hidden");
+        return;
+      }
+      dom.wardFilterWrapper.classList.remove("hidden");
+      dom.wardFilterBar.innerHTML = "";
+
+      const unplacedByWard = {};
+      let totalUnplaced = 0;
+      for (const t of state.activeTowns) {
+        if (!state.placedIds.has(t.id)) {
+          unplacedByWard[t.wardId] = (unplacedByWard[t.wardId] || 0) + 1;
+          totalUnplaced++;
+        }
+      }
+
+      const makeChip = (id, label, count, color) => {
+        const active = state.filterWardId === id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `px-2 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition flex items-center gap-1 border ${
+          active
+            ? "text-white shadow-sm"
+            : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+        }`;
+        if (active) {
+          btn.style.backgroundColor = color || "#0f172a";
+          btn.style.borderColor = color || "#0f172a";
+        }
+        const dot = color && !active
+          ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>`
+          : "";
+        btn.innerHTML = `${dot}<span>${label}</span><span class="opacity-80 text-[10px]">${count}</span>`;
+        btn.addEventListener("click", () => {
+          state.filterWardId = id;
+          renderWardFilterBar();
+          renderTray();
+        });
+        return btn;
+      };
+
+      dom.wardFilterBar.appendChild(makeChip("all", "すべて", totalUnplaced, null));
+      for (const w of SAPPORO_DATA.wards) {
+        const cnt = unplacedByWard[w.id] || 0;
+        dom.wardFilterBar.appendChild(makeChip(w.id, w.name.replace("区", ""), cnt, w.color));
+      }
+    }
+
+    function renderTray() {
+      dom.pieceTray.innerHTML = "";
+      let unplaced = state.activeTowns.filter(t => !state.placedIds.has(t.id));
+
+      if (state.stageId === "all-city" && state.filterWardId !== "all") {
+        unplaced = unplaced.filter(t => t.wardId === state.filterWardId);
+      }
+
+      if (unplaced.length === 0) {
+        const allDone = state.placedIds.size === state.activeTowns.length;
+        dom.pieceTray.innerHTML = `
+          <div class="col-span-full py-8 text-center text-slate-400 text-xs space-y-1">
+            <div class="text-2xl">${allDone ? "✨" : "✅"}</div>
+            <div class="font-semibold text-slate-600">
+              ${allDone ? "すべてのピースを配置しました！" : "この区のピースはすべて配置済みです"}
+            </div>
+          </div>`;
+        updateSelectedStrip();
+        return;
+      }
+
+      const appendCard = (town) => {
+        const bbox = getPathBBox(town.path);
+        const pad = Math.max(bbox.w, bbox.h) * 0.14;
+        const vb = `${bbox.x - pad} ${bbox.y - pad} ${bbox.w + pad * 2} ${bbox.h + pad * 2}`;
+        const isSelected = state.selectedPieceId === town.id;
+        const wardColor = WARD_BY_ID[town.wardId]?.color || "#0284c7";
+
+        const card = document.createElement("div");
+        card.className = `piece-card bg-white border border-slate-200 hover:border-sky-400 rounded-xl p-2 flex flex-col items-center justify-between gap-1 shadow-sm select-none relative ${isSelected ? "selected" : ""}`;
+        card.dataset.townId = town.id;
+
+        const wardBadge = `<span class="absolute top-1 left-1.5 text-[9px] font-bold px-1.5 py-0.2 rounded-full text-white" style="background:${wardColor}">${town.wardName.replace("区","")}</span>`;
+
+        card.innerHTML = `
+          ${wardBadge}
+          <div class="w-full h-11 sm:h-12 flex items-center justify-center pointer-events-none">
+            <svg viewBox="${vb}" class="w-full h-full max-w-[84px] drop-shadow-sm">
+              <path d="${town.path}" fill="${town.fill}" stroke="#ffffff" stroke-width="${Math.max(2, bbox.w * 0.025)}" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="text-center leading-tight pointer-events-none w-full">
+            <div class="text-xs font-bold text-slate-800 truncate">${town.name}</div>
+            <div class="text-[10px] text-slate-500 truncate">${town.kana}</div>
+          </div>
+        `;
+
+        card.addEventListener("pointerdown", (e) => onPiecePointerDown(e, town, card));
+        dom.pieceTray.appendChild(card);
+      };
+
+      if (state.filterWardId === "all") {
+        // Group pieces cleanly by ward with section headers
+        for (const w of SAPPORO_DATA.wards) {
+          const wardTowns = unplaced.filter(t => t.wardId === w.id);
+          if (wardTowns.length === 0) continue;
+
+          const hdr = document.createElement("div");
+          hdr.className = "col-span-full flex items-center justify-between px-2.5 py-1 rounded-lg text-xs font-bold mt-1 first:mt-0 border";
+          hdr.style.backgroundColor = w.lightFill;
+          hdr.style.borderColor = w.color + "44";
+          hdr.style.color = w.labelColor || w.color;
+          hdr.innerHTML = `
+            <span class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${w.color}"></span>
+              <span>${w.name}</span>
+            </span>
+            <span class="text-[10px] font-semibold opacity-80">残り ${wardTowns.length}</span>
+          `;
+          dom.pieceTray.appendChild(hdr);
+
+          for (const town of wardTowns) {
+            appendCard(town);
+          }
+        }
+      } else {
+        for (const town of unplaced) {
+          appendCard(town);
+        }
+      }
+      updateSelectedStrip();
+    }
+
+    function updateSelectedStrip() {
+      if (!state.selectedPieceId) {
+        dom.selectedStrip.classList.add("hidden");
+        return;
+      }
+      const town = TOWN_BY_ID[state.selectedPieceId];
+      if (!town || state.placedIds.has(town.id)) {
+        state.selectedPieceId = null;
+        dom.selectedStrip.classList.add("hidden");
+        return;
+      }
+      dom.selectedPieceName.textContent = `${town.name}（${town.wardName}）`;
+      dom.selectedStrip.classList.remove("hidden");
+    }
+
+    function updateStats() {
+      const placed = state.placedIds.size;
+      const total = state.activeTowns.length;
+      dom.progressCount.textContent = placed;
+      dom.totalCount.textContent = total;
+      dom.remainingCount.textContent = total - placed;
+    }
+
+    // =========================================================================
+    // 8. DRAG & DROP + SNAP ENGINE
+    // =========================================================================
+    const SNAP_RADIUS = 38; // SVG units (fits unified city mesh cleanly)
+
+    function onPiecePointerDown(e, town, cardEl) {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      e.preventDefault();
+      startTimerIfNeeded();
+
+      state.dragging = {
+        town,
+        cardEl,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        isTouch: e.pointerType === "touch",
+        moved: false
+      };
+
+      cardEl.setPointerCapture(e.pointerId);
+
+      const onMove = (ev) => {
+        if (!state.dragging || ev.pointerId !== state.dragging.pointerId) return;
+        const dx = ev.clientX - state.dragging.startX;
+        const dy = ev.clientY - state.dragging.startY;
+        if (!state.dragging.moved && Math.hypot(dx, dy) > 6) {
+          state.dragging.moved = true;
+          SoundFX.pickup();
+          cardEl.classList.add("dragging-source");
+          initGhostPiece(town);
+        }
+        if (state.dragging.moved) {
+          updateGhostPosition(ev.clientX, ev.clientY, state.dragging.isTouch);
+        }
+      };
+
+      const onUp = (ev) => {
+        if (!state.dragging || ev.pointerId !== state.dragging.pointerId) return;
+        cardEl.removeEventListener("pointermove", onMove);
+        cardEl.removeEventListener("pointerup", onUp);
+        cardEl.removeEventListener("pointercancel", onUp);
+        cardEl.classList.remove("dragging-source");
+
+        const drag = state.dragging;
+        state.dragging = null;
+        dom.ghostLayer.classList.add("hidden");
+
+        if (!drag.moved) {
+          if (state.selectedPieceId === town.id) {
+            state.selectedPieceId = null;
+          } else {
+            state.selectedPieceId = town.id;
+            state.hintLevel = 0;
+            SoundFX.pickup();
+          }
+          renderTray();
+          return;
+        }
+
+        const liftY = drag.isTouch ? -42 : 0;
+        const dropClientX = ev.clientX;
+        const dropClientY = ev.clientY + liftY;
+
+        const mapRect = dom.mapContainer.getBoundingClientRect();
+        const insideMap =
+          dropClientX >= mapRect.left &&
+          dropClientX <= mapRect.right &&
+          dropClientY >= mapRect.top &&
+          dropClientY <= mapRect.bottom;
+
+        if (!insideMap) return;
+
+        const svgPt = clientToSvgPoint(dropClientX, dropClientY);
+        const dist = Math.hypot(svgPt.x - town.center.x, svgPt.y - town.center.y);
+
+        if (dist <= SNAP_RADIUS) {
+          placePieceSuccess(town);
+        } else {
+          SoundFX.miss();
+          showToast(`惜しい！「${town.name}」は別の場所です`);
+        }
+      };
+
+      cardEl.addEventListener("pointermove", onMove);
+      cardEl.addEventListener("pointerup", onUp);
+      cardEl.addEventListener("pointercancel", onUp);
+    }
+
+    function initGhostPiece(town) {
+      dom.ghostGroup.innerHTML = "";
+      const path = createSvgEl("path", {
+        d: town.path,
+        fill: town.fill,
+        "fill-opacity": "0.9",
+        stroke: "#ffffff",
+        "stroke-width": "2.4",
+        "stroke-linejoin": "round",
+        filter: "drop-shadow(0 8px 12px rgba(15,23,42,0.28))"
+      });
+      const label = createSvgEl("text", {
+        x: town.center.x,
+        y: town.center.y,
+        "text-anchor": "middle",
+        "dominant-baseline": "central",
+        fill: "#ffffff",
+        stroke: "rgba(15,23,42,0.55)",
+        "stroke-width": "2.5",
+        "paint-order": "stroke",
+        "font-size": "13",
+        "font-weight": "700"
+      });
+      label.textContent = town.name;
+      dom.ghostGroup.appendChild(path);
+      dom.ghostGroup.appendChild(label);
+      dom.ghostLayer.classList.remove("hidden");
+    }
+
+    function updateGhostPosition(clientX, clientY, isTouch) {
+      if (!state.dragging) return;
+      const town = state.dragging.town;
+      const scale = getScreenScale();
+      const liftY = isTouch ? -42 : 0;
+      const targetX = clientX;
+      const targetY = clientY + liftY;
+
+      const tx = targetX - town.center.x * scale;
+      const ty = targetY - town.center.y * scale;
+      dom.ghostGroup.setAttribute("transform", `translate(${tx}, ${ty}) scale(${scale})`);
+
+
+    }
+
+    function attemptTapPlace(pieceId, targetSlotId) {
+      startTimerIfNeeded();
+      const town = TOWN_BY_ID[pieceId];
+      if (!town) return;
+      if (pieceId === targetSlotId) {
+        placePieceSuccess(town);
+      } else {
+        SoundFX.miss();
+        showToast(`「${town.name}」はそこではありません`);
+      }
+    }
+
+    function placePieceSuccess(town) {
+      state.placedIds.add(town.id);
+      if (state.selectedPieceId === town.id) state.selectedPieceId = null;
+      if (state.hintTargetId === town.id) hideHintBanner();
+      SoundFX.snap();
+
+      const slotEl = dom.slotsLayer.querySelector(`[data-town-id="${town.id}"]`);
+      if (slotEl) {
+        slotEl.classList.add("placed", "placed-pop");
+        slotEl.classList.remove("hint-pulse");
+        slotEl.style.fill = town.fill;
+      }
+      appendPlacedLabel(town);
+      renderWardFilterBar();
+      renderTray();
+      updateStats();
+
+      if (state.placedIds.size === state.activeTowns.length) {
+        onStageComplete();
+      }
+    }
+
+    function onStageComplete() {
+      state.isCompleted = true;
+      stopTimer();
+      SoundFX.clear();
+
+      const isNewRecord = saveBestTime(state.stageId, state.elapsedMs);
+      updateBestTimeDisplay();
+
+      const stageLabel = state.stageId === "all-city"
+        ? "札幌市 全10区（100町名）"
+        : WARD_BY_ID[state.stageId].name;
+
+      dom.clearTitle.textContent = `${stageLabel} クリア！`;
+      dom.clearTime.textContent = formatTime(state.elapsedMs);
+      dom.clearHint.textContent = `${state.hintCount}回`;
+      dom.newRecordBadge.classList.toggle("hidden", !isNewRecord);
+      dom.clearModal.classList.remove("hidden");
+
+      if (typeof confetti === "function") {
+        confetti({ particleCount: 110, spread: 75, origin: { y: 0.6 } });
+      }
+    }
+
+    // =========================================================================
+    // 9. HINT SYSTEM (3 Levels)
+    // =========================================================================
+    function showHint() {
+      let unplaced = state.activeTowns.filter(t => !state.placedIds.has(t.id));
+      if (state.stageId === "all-city" && state.filterWardId !== "all") {
+        const filtered = unplaced.filter(t => t.wardId === state.filterWardId);
+        if (filtered.length > 0) unplaced = filtered;
+      }
+      if (unplaced.length === 0) return;
+
+      startTimerIfNeeded();
+
+      let target = state.selectedPieceId
+        ? unplaced.find(t => t.id === state.selectedPieceId)
+        : null;
+      if (!target) {
+        target = unplaced[0];
+        state.selectedPieceId = target.id;
+        renderTray();
+      }
+
+      if (state.hintTargetId !== target.id) {
+        state.hintTargetId = target.id;
+        state.hintLevel = 1;
+      } else {
+        state.hintLevel = Math.min(3, state.hintLevel + 1);
+      }
+
+      state.hintCount++;
+      dom.hintTargetBadge.textContent = `${target.name}（Lv.${state.hintLevel}/3）`;
+
+      if (state.hintLevel === 1) {
+        dom.hintText.textContent = `【${target.wardName}】${target.hint}`;
+      } else if (state.hintLevel === 2) {
+        const neighborNames = (target.neighbors || [])
+          .map(nid => {
+            const nt = TOWN_BY_ID[nid];
+            if (!nt) return null;
+            const suffix = state.placedIds.has(nid) ? "✓" : "";
+            const wardTag = nt.wardId !== target.wardId ? `(${nt.wardName.replace("区","")})` : "";
+            return `${nt.name}${wardTag}${suffix}`;
+          })
+          .filter(Boolean);
+        dom.hintText.textContent = neighborNames.length
+          ? `隣接する町名：${neighborNames.join("・")}（もう一度押すと正解位置が光ります）`
+          : `【${target.wardName}】${target.hint}`;
+      } else {
+        dom.hintText.textContent = `地図上で黄色く点滅している場所が「${target.name}」です！`;
+        const slotEl = dom.slotsLayer.querySelector(`[data-town-id="${target.id}"]`);
+        if (slotEl) {
+          slotEl.classList.remove("hint-pulse");
+          void slotEl.offsetWidth;
+          slotEl.classList.add("hint-pulse");
+        }
+      }
+
+      dom.hintBanner.classList.remove("hidden");
+    }
+
+    function hideHintBanner() {
+      dom.hintBanner.classList.add("hidden");
+      state.hintLevel = 0;
+      state.hintTargetId = null;
+    }
+
+    // =========================================================================
+    // 10. ZOOM & PAN
+    // =========================================================================
+    function zoomBy(factor) {
+      state.zoom = Math.min(5.0, Math.max(0.75, state.zoom * factor));
+      applyViewport();
+    }
+
+    dom.mapContainer.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1.15 : 0.87);
+    }, { passive: false });
+
+    dom.mapContainer.addEventListener("pointerdown", (e) => {
+      if (state.dragging) return;
+      state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (state.activePointers.size === 1) {
+        state.panStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
+      } else if (state.activePointers.size === 2) {
+        const pts = Array.from(state.activePointers.values());
+        state.pinchStart = { dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), zoom: state.zoom };
+        state.panStart = null;
+      }
+    });
+
+    dom.mapContainer.addEventListener("pointermove", (e) => {
+      if (!state.activePointers.has(e.pointerId)) return;
+      state.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (state.activePointers.size === 2 && state.pinchStart) {
+        const pts = Array.from(state.activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (state.pinchStart.dist > 10) {
+          state.zoom = Math.min(5.0, Math.max(0.75, state.pinchStart.zoom * (dist / state.pinchStart.dist)));
+          applyViewport();
+        }
+      } else if (state.activePointers.size === 1 && state.panStart) {
+        const scale = getScreenScale();
+        if (scale > 0) {
+          state.panX = state.panStart.panX + (e.clientX - state.panStart.x) / scale;
+          state.panY = state.panStart.panY + (e.clientY - state.panStart.y) / scale;
+          applyViewport();
+        }
+      }
+    });
+
+    function clearMapPointer(e) {
+      state.activePointers.delete(e.pointerId);
+      if (state.activePointers.size < 2) state.pinchStart = null;
+      if (state.activePointers.size === 0) state.panStart = null;
+    }
+    dom.mapContainer.addEventListener("pointerup", clearMapPointer);
+    dom.mapContainer.addEventListener("pointercancel", clearMapPointer);
+
+    // =========================================================================
+    // 11. EVENT LISTENERS & INIT
+    // =========================================================================
+    dom.resetBtn.addEventListener("click", () => {
+      loadStage();
+      showToast("リスタートしました");
+    });
+    function buildShareText() {
+      const timeStr = formatTime(state.elapsedMs);
+      const hintStr = state.hintCount === 0 ? "ノーヒント" : `ヒント${state.hintCount}回`;
+      return `札幌市 町名パズル（全10区・100町名）を ${timeStr}（${hintStr}）でクリアしました！🎉 #札幌市町名パズル #札幌`;
+    }
+
+    dom.shareXBtn.addEventListener("click", () => {
+      const text = buildShareText();
+      const params = new URLSearchParams({ text });
+      if (window.location && /^https?:\/\//.test(window.location.href)) {
+        params.set("url", window.location.href);
+      }
+      window.open(`https://twitter.com/intent/tweet?${params.toString()}`, "_blank", "noopener,noreferrer");
+    });
+
+    dom.copyResultBtn.addEventListener("click", () => {
+      const urlPart = (window.location && /^https?:\/\//.test(window.location.href)) ? `\n${window.location.href}` : "";
+      const fullText = buildShareText() + urlPart;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullText).then(() => showToast("クリア結果をコピーしました")).catch(() => fallbackCopy(fullText));
+      } else {
+        fallbackCopy(fullText);
+      }
+    });
+
+    dom.playAgainBtn.addEventListener("click", () => loadStage());
+    dom.closeClearBtn.addEventListener("click", () => dom.clearModal.classList.add("hidden"));
+
+    dom.muteBtn.addEventListener("click", () => {
+      SoundFX.muted = !SoundFX.muted;
+      dom.soundOnIcon.classList.toggle("hidden", SoundFX.muted);
+      dom.soundOffIcon.classList.toggle("hidden", !SoundFX.muted);
+      showToast(SoundFX.muted ? "効果音 OFF" : "効果音 ON");
+    });
+
+    dom.hintBtn.addEventListener("click", showHint);
+    dom.closeHintBtn.addEventListener("click", hideHintBanner);
+    dom.clearSelectionBtn.addEventListener("click", () => {
+      state.selectedPieceId = null;
+      renderTray();
+    });
+
+    dom.zoomInBtn.addEventListener("click", () => zoomBy(1.25));
+    dom.zoomOutBtn.addEventListener("click", () => zoomBy(0.8));
+    dom.zoomResetBtn.addEventListener("click", resetViewport);
+
+    dom.guideToggleBtn.addEventListener("click", () => {
+      state.showGuide = !state.showGuide;
+      dom.guideToggleBtn.classList.toggle("bg-sky-600", state.showGuide);
+      dom.guideToggleBtn.classList.toggle("text-white", state.showGuide);
+      dom.guideToggleBtn.classList.toggle("bg-white/95", !state.showGuide);
+      dom.guideToggleBtn.classList.toggle("text-slate-600", !state.showGuide);
+      renderMap();
+    });
+
+    dom.dataModalBtn.addEventListener("click", () => {
+      dom.jsonPreview.textContent = JSON.stringify(SAPPORO_DATA, null, 2);
+      dom.dataModal.classList.remove("hidden");
+    });
+    dom.closeDataModalBtn.addEventListener("click", () => dom.dataModal.classList.add("hidden"));
+
+    dom.copyJsonBtn.addEventListener("click", () => {
+      const text = JSON.stringify(SAPPORO_DATA, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast("全市JSONをコピーしました")).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("全市JSONをコピーしました"); } catch {}
+      document.body.removeChild(ta);
+    }
+
+    dom.downloadJsonBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(SAPPORO_DATA, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sapporo-all-city.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("sapporo-all-city.json をダウンロードしました");
+    });
+
+    dom.wardScrollLeftBtn.addEventListener("click", () => {
+      dom.wardFilterBar.scrollBy({ left: -170, behavior: "smooth" });
+    });
+    dom.wardScrollRightBtn.addEventListener("click", () => {
+      dom.wardFilterBar.scrollBy({ left: 170, behavior: "smooth" });
+    });
+    dom.wardFilterBar.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        dom.wardFilterBar.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    window.addEventListener("load", () => {
+      loadStage();
+    });
+  </script>
+</body>
+</html>
