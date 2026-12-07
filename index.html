@@ -74,9 +74,17 @@
       animation: snapPop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .piece-card {
-      touch-action: none;
+      touch-action: pan-y;
       cursor: grab;
       transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .piece-card.touch-drag-active {
+      touch-action: none;
+    }
+    #pieceTray {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
     }
     .piece-card:active {
       cursor: grabbing;
@@ -237,7 +245,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <div class="bg-white/90 backdrop-blur border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] text-slate-600 shadow-sm">
-            ドラッグ＆ドロップ / 選択してタップ配置
+            ドラッグ（スマホは長押し）またはタップ選択→地図タップで配置
           </div>
           <div id="bestTimeBadge" class="hidden bg-emerald-50/95 border border-emerald-200 text-emerald-800 rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-sm">
             ベスト: <span id="bestTimeText">--:--.-</span>
@@ -1052,49 +1060,113 @@
     const SNAP_RADIUS = 38; // SVG units (fits unified city mesh cleanly)
 
     function onPiecePointerDown(e, town, cardEl) {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
-      e.preventDefault();
+      const isTouch = e.pointerType === "touch";
+      if (!isTouch && e.button !== 0) return;
+
+      // For mouse/pen: prevent default & start instant drag tracking.
+      // For touch: DO NOT preventDefault on down so native vertical scrolling of #pieceTray works smoothly!
+      // On touch, holding for 160ms activates drag mode; quick swipe scrolls the tray; tap selects the piece.
+      if (!isTouch) {
+        e.preventDefault();
+      }
       startTimerIfNeeded();
 
-      state.dragging = {
+      const dragState = {
         town,
         cardEl,
         pointerId: e.pointerId,
         startX: e.clientX,
         startY: e.clientY,
-        isTouch: e.pointerType === "touch",
-        moved: false
+        lastX: e.clientX,
+        lastY: e.clientY,
+        isTouch,
+        dragReady: !isTouch,
+        moved: false,
+        cancelledByScroll: false,
+        holdTimer: null
+      };
+      state.dragging = dragState;
+
+      const beginGhostDrag = (cx, cy) => {
+        if (dragState.moved || dragState.cancelledByScroll) return;
+        dragState.dragReady = true;
+        dragState.moved = true;
+        SoundFX.pickup();
+        if (isTouch && navigator.vibrate) {
+          try { navigator.vibrate(15); } catch {}
+        }
+        cardEl.classList.add("dragging-source", "touch-drag-active");
+        try { cardEl.setPointerCapture(dragState.pointerId); } catch {}
+        initGhostPiece(town);
+        updateGhostPosition(cx, cy, isTouch);
       };
 
-      cardEl.setPointerCapture(e.pointerId);
+      if (!isTouch) {
+        try { cardEl.setPointerCapture(e.pointerId); } catch {}
+      } else {
+        // Long-press 160ms on touch starts dragging the piece out of the tray
+        dragState.holdTimer = setTimeout(() => {
+          if (state.dragging === dragState && !dragState.cancelledByScroll) {
+            beginGhostDrag(dragState.lastX, dragState.lastY);
+          }
+        }, 160);
+      }
+
+      const cleanup = () => {
+        if (dragState.holdTimer) {
+          clearTimeout(dragState.holdTimer);
+          dragState.holdTimer = null;
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        cardEl.classList.remove("dragging-source", "touch-drag-active");
+        dom.ghostLayer.classList.add("hidden");
+      };
 
       const onMove = (ev) => {
-        if (!state.dragging || ev.pointerId !== state.dragging.pointerId) return;
-        const dx = ev.clientX - state.dragging.startX;
-        const dy = ev.clientY - state.dragging.startY;
-        if (!state.dragging.moved && Math.hypot(dx, dy) > 6) {
-          state.dragging.moved = true;
-          SoundFX.pickup();
-          cardEl.classList.add("dragging-source");
-          initGhostPiece(town);
+        if (state.dragging !== dragState || ev.pointerId !== dragState.pointerId) return;
+        dragState.lastX = ev.clientX;
+        dragState.lastY = ev.clientY;
+        const dx = ev.clientX - dragState.startX;
+        const dy = ev.clientY - dragState.startY;
+        const distMoved = Math.hypot(dx, dy);
+
+        if (isTouch && !dragState.dragReady) {
+          // User moved finger before 160ms hold -> let browser scroll #pieceTray natively!
+          if (distMoved > 8) {
+            dragState.cancelledByScroll = true;
+            cleanup();
+            state.dragging = null;
+          }
+          return;
         }
-        if (state.dragging.moved) {
-          updateGhostPosition(ev.clientX, ev.clientY, state.dragging.isTouch);
+
+        if (!dragState.moved && distMoved > 6) {
+          beginGhostDrag(ev.clientX, ev.clientY);
+          return;
         }
+
+        if (dragState.moved) {
+          if (ev.cancelable) ev.preventDefault();
+          updateGhostPosition(ev.clientX, ev.clientY, isTouch);
+        }
+      };
+
+      const onCancel = (ev) => {
+        if (state.dragging !== dragState || ev.pointerId !== dragState.pointerId) return;
+        cleanup();
+        state.dragging = null;
       };
 
       const onUp = (ev) => {
-        if (!state.dragging || ev.pointerId !== state.dragging.pointerId) return;
-        cardEl.removeEventListener("pointermove", onMove);
-        cardEl.removeEventListener("pointerup", onUp);
-        cardEl.removeEventListener("pointercancel", onUp);
-        cardEl.classList.remove("dragging-source");
-
-        const drag = state.dragging;
+        if (state.dragging !== dragState || ev.pointerId !== dragState.pointerId) return;
+        cleanup();
         state.dragging = null;
-        dom.ghostLayer.classList.add("hidden");
 
-        if (!drag.moved) {
+        if (dragState.cancelledByScroll) return;
+
+        if (!dragState.moved) {
           if (state.selectedPieceId === town.id) {
             state.selectedPieceId = null;
           } else {
@@ -1106,7 +1178,7 @@
           return;
         }
 
-        const liftY = drag.isTouch ? -42 : 0;
+        const liftY = isTouch ? -46 : 0;
         const dropClientX = ev.clientX;
         const dropClientY = ev.clientY + liftY;
 
@@ -1130,9 +1202,9 @@
         }
       };
 
-      cardEl.addEventListener("pointermove", onMove);
-      cardEl.addEventListener("pointerup", onUp);
-      cardEl.addEventListener("pointercancel", onUp);
+      window.addEventListener("pointermove", onMove, { passive: false });
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
     }
 
     function initGhostPiece(town) {
@@ -1168,7 +1240,7 @@
       if (!state.dragging) return;
       const town = state.dragging.town;
       const scale = getScreenScale();
-      const liftY = isTouch ? -42 : 0;
+      const liftY = isTouch ? -46 : 0;
       const targetX = clientX;
       const targetY = clientY + liftY;
 
@@ -1466,6 +1538,13 @@
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         e.preventDefault();
         dom.wardFilterBar.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    // Prevent iOS/Android page/tray scroll only while actively dragging a ghost piece
+    document.addEventListener("touchmove", (e) => {
+      if (state.dragging && state.dragging.moved) {
+        if (e.cancelable) e.preventDefault();
       }
     }, { passive: false });
 
